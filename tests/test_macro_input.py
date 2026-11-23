@@ -8,10 +8,13 @@ import pytest
 from dq.data.macro_input import (
     build_macro_input,
     loan_yoy_extra,
+    pmi_up_streak,
     tsf_stock_levels,
     tsf_stock_yoy,
+    upgrade_streak,
 )
 from dq.macro import run_macro
+from dq.macro.classify import classify_growth
 
 
 def _conn():
@@ -98,6 +101,54 @@ class TestLoanYoy:
         assert "2026-01" not in out
 
 
+class TestUpgradeParams:
+    """§1.4 ② 升级确认三参数：口径与 classify_growth 一致。"""
+
+    def test_pmi_up_streak_all_expansion(self):
+        # 全程 PMI>50.5 扩张 → 每期判扩张，末尾连续期数 = 可判期数
+        series = [51.0, 51.5, 52.0, 52.5, 53.0, 53.5]
+        assert pmi_up_streak(series) == 4  # k=3..6 均可判扩张
+
+    def test_pmi_up_streak_broken_at_tail(self):
+        # 末尾转收缩 → 连续扩张中断，streak=0
+        assert pmi_up_streak([51.0, 52.0, 53.0, 50.0, 49.0, 48.0]) == 0
+
+    def test_pmi_up_streak_matches_classify_growth(self):
+        # 口径一致性：末端子序列判扩张 ⇔ streak≥1
+        series = [49.0, 50.0, 51.0, 51.5, 52.0]
+        assert classify_growth(series) == 1
+        assert pmi_up_streak(series) >= 1
+
+    def test_pmi_up_streak_short_series(self):
+        assert pmi_up_streak([51.0, 52.0]) == 0  # 不足 3 期无法判
+
+    def test_upgrade_streak_requires_both_conditions(self):
+        months = _month_range("2026-01", 6)
+        pmi = {m: 52.0 for m in months}          # PMI 全程扩张
+        loan = {m: 8.0 for m in months}          # 中长贷全程多增
+        assert upgrade_streak(pmi, loan, months[-1]) == 4  # k=3..6 四期
+
+    def test_upgrade_streak_stops_when_loan_not_up(self):
+        months = _month_range("2026-01", 6)
+        pmi = {m: 52.0 for m in months}
+        loan = {m: 8.0 for m in months}
+        loan[months[-1]] = -2.0                   # 当期贷款少增 → 中断
+        assert upgrade_streak(pmi, loan, months[-1]) == 0
+
+    def test_upgrade_streak_stops_when_pmi_weak(self):
+        months = _month_range("2026-01", 6)
+        pmi = {m: 52.0 for m in months}
+        loan = {m: 8.0 for m in months}
+        pmi[months[-1]] = 48.0                    # 当期 PMI 转弱 → 中断
+        assert upgrade_streak(pmi, loan, months[-1]) == 0
+
+    def test_upgrade_streak_respects_cutoff(self):
+        months = _month_range("2026-01", 6)
+        pmi = {m: 52.0 for m in months}
+        loan = {m: 8.0 for m in months}
+        assert upgrade_streak(pmi, loan, months[-2]) == 3  # 截止到倒数第2期
+
+
 class TestBuildMacroInput:
     def _build(self, conn, month_end=dt.date(2026, 10, 31)):
         return build_macro_input(conn, "sqlite", month_end)
@@ -113,6 +164,15 @@ class TestBuildMacroInput:
         assert inp.prev_regime is None
         signal = run_macro(inp)
         assert signal.regime in ("复苏", "过热", "滞胀", "衰退")
+
+    def test_upgrade_params_threaded(self):
+        """三参数从指标表算出并装进 MacroInput（修复接线缺口）。"""
+        conn = _conn()
+        _seed_series(conn)  # PMI 逐月 49.5→54.9 全扩张，CREDIT 逐月增 → 多增
+        inp = self._build(conn)
+        assert inp.pmi_up_streak >= 2          # §1.4 ② 阈值
+        assert inp.loan_up_now is True         # 信贷逐月增 → 同比多增
+        assert inp.upgrade_streak >= 3         # 扩张+多增连续期数达标
 
     def test_prev_regime_threaded(self):
         conn = _conn()

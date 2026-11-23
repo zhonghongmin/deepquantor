@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import datetime as dt
 from collections import defaultdict
+from collections.abc import Sequence
 
 from ..macro import MacroInput
+from ..macro.classify import classify_growth
 
 # 央行《2026年10月金融统计数据报告》（2026-11-13 发布）：社融存量 469.16 万亿元
 AFRE_ANCHOR_MONTH = "2026-10"
@@ -105,6 +107,52 @@ def loan_yoy_extra(incr: dict[str, float]) -> dict[str, float]:
     return out
 
 
+def pmi_up_streak(pmi_series: Sequence[float]) -> int:
+    """PMI 连续扩张期数（§1.4 ② 升级确认）：口径与增长判定一致，复用 classify_growth。
+
+    从末期往前逐期看「截至该期的子序列」是否被判为扩张(+1)，数连续期数；
+    首期即非扩张返回 0。最少 3 期才能判一次（classify_growth 硬约束）。
+    """
+    n = len(pmi_series)
+    if n < 3:
+        return 0
+    streak = 0
+    for k in range(n, 2, -1):  # k = 子序列长度，从 n 递减到 3
+        if classify_growth(list(pmi_series[:k])) == 1:
+            streak += 1
+        else:
+            break
+    return streak
+
+
+def upgrade_streak(
+    pmi_by_period: dict[str, float],
+    loan_extra: dict[str, float],
+    cutoff: str,
+) -> int:
+    """「PMI 扩张 + 中长贷同比多增」连续期数（§1.4 ②，阈值 UPGRADE_MIN_STREAK=3）。
+
+    与 pmi_up_streak 同源（复用 classify_growth）并叠加当期贷款多增条件；
+    逐月往前推（_shift_month），任一月不满足即中断。cutoff 之后的月份不计。
+    """
+    streak = 0
+    m = cutoff
+    while True:
+        # 截至 m 的 PMI 子序列（升序），足够 3 期才判扩张
+        months = sorted(p for p in pmi_by_period if p <= m)
+        if len(months) < 3:
+            break
+        pmi_sub = [pmi_by_period[p] for p in months]
+        pmi_expanded = classify_growth(pmi_sub) == 1
+        loan_up = loan_extra.get(m, 0.0) > 0
+        if pmi_expanded and loan_up:
+            streak += 1
+        else:
+            break
+        m = _shift_month(m, -1)
+    return streak
+
+
 def _quarter_month(period: str) -> str:
     """YYYY-Qn → 季末月 YYYY-MM（与月频 cutoff 同口径比较）。"""
     return f"{period[:4]}-{int(period[6]) * 3:02d}"
@@ -193,6 +241,11 @@ def build_macro_input(conn, dialect: str, month_end: dt.date,
     ml_loan_yoy = loan_sorted[-1][1]
     ml_loan_yoy_3m_ago = loan_sorted[-4][1]
 
+    # ---- 升级确认三参数（§1.4 ②）：口径与增长判定一致，复用 classify_growth ----
+    loan_up_now = ml_loan_yoy > 0
+    up_streak = pmi_up_streak(pmi_series)
+    comb_streak = upgrade_streak(dict(pmi), loan, pmi_month)
+
     # ---- 状态延续：沿用上一期 regime（未确认态处置 §1.4 ②）----
     cur.execute(
         f"SELECT regime FROM signal.macro_signal WHERE as_of < {ph} "
@@ -203,6 +256,7 @@ def build_macro_input(conn, dialect: str, month_end: dt.date,
     return MacroInput(
         signal_date=month_end.isoformat(),
         pmi_month=pmi_month, pmi_series=pmi_series,
+        pmi_up_streak=up_streak,
         gdp_yoy=gdp_yoy, gdp_quarter=gdp_quarter,
         cpi_month=cpi[-1][0], cpi_yoy=cpi_vals[-1], cpi_trend=cpi_trend,
         cpi_series=cpi_series,
@@ -212,5 +266,6 @@ def build_macro_input(conn, dialect: str, month_end: dt.date,
         ml_loan_yoy=ml_loan_yoy, ml_loan_yoy_3m_ago=ml_loan_yoy_3m_ago,
         credit_month=credit_month,
         prev_regime=prev_regime,
+        upgrade_streak=comb_streak, loan_up_now=loan_up_now,
         macro_detail_month=pmi_month,
     )
