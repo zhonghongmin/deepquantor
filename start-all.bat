@@ -13,7 +13,7 @@ set "NEXT_TELEMETRY_DISABLED=1"
 
 echo ============================================
 echo   DeepQuantor 一键启动
-echo   PostgreSQL :5432 + Redis :6379 + Web :3000
+echo   PostgreSQL :5432 + Redis :6379 + Web :3000 (dev 热更新)
 echo ============================================
 
 rem ---- 0) locate Node.js ----
@@ -73,34 +73,27 @@ rem ---- wait for middleware ----
 echo   等待中间件就绪 ...
 ping -n 4 127.0.0.1 >nul 2>&1
 
-rem ---- 3) Web ----
-echo [3/3] Web (http://localhost:3000) ...
+rem ---- 3) Web (dev 热更新) ----
+echo [3/3] Web dev 热更新 (http://localhost:3000) ...
 cd /d "%WEB_DIR%"
 if not exist package.json (
   echo [ERROR] services\web\package.json 不存在
   if "%SILENT%"=="0" pause
   exit /b 1
 )
-rem 每次启动都重新构建：旧版只在 BUILD_ID 缺失时 build，导致改码后重启仍跑旧 bundle
-rem （2026-11-22 ②区新指标「页面空数据」即此根因）。构建耗时换数据正确性。
-echo   重新构建（防 stale bundle）...
-call npm.cmd run build
-if errorlevel 1 (
-  echo [ERROR] 构建失败
-  if "%SILENT%"=="0" pause
-  exit /b 1
-)
-start "DeepQuantor Web" /min cmd /k "npm.cmd run start"
+rem 本地一律 dev 模式（next dev）：改前端代码自动 HMR，无需 build / 重启即可看到效果。
+rem 生产发布若需静态 bundle，另行手动 npm run build + npm run start，不走本脚本。
+start "DeepQuantor Web" /min cmd /k "npm.cmd run dev"
 
-rem ---- health probe: wait up to 15s for :3000（本地运行，失败仅提示不阻断） ----
+rem ---- health probe: wait up to 30s for :3000（dev 首次访问需即时编译，放宽避免误报；失败仅提示不阻断） ----
 set /a TRIES=0
 :probe
 ping -n 2 127.0.0.1 >nul 2>&1
 curl -s -o nul -w "%%{http_code}" http://localhost:3000/admin/overview | findstr "200" >nul 2>&1
 if errorlevel 1 (
   set /a TRIES+=1
-  if %TRIES% lss 15 goto probe
-  echo   [WARN] Web 15 秒内未就绪，请查看 Web 窗口日志
+  if %TRIES% lss 30 goto probe
+  echo   [WARN] Web 30 秒内未就绪，请查看 Web 窗口日志
 ) else (
   echo   Web 就绪 ✓
 )
