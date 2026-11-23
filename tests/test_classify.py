@@ -58,38 +58,39 @@ class TestGrowth:
 
 
 # ---------------------------------------------------------------------------
-# 通胀（§1.3.2：CPI + PPI 传导预判）
+# 通胀（§1.3.2：CPI 唯一当期判据，PPI 零输入）
 # ---------------------------------------------------------------------------
 
 class TestInflation:
     def test_cpi_above_3_up(self):
-        state, gap = classify_inflation(3.5, 1, 1.0, [0.5, 0.8, 1.0])
-        assert state == 1
+        assert classify_inflation(3.5, 0) == 1
+        assert classify_inflation(3.1, 1) == 1
 
-    def test_ppi_cum_above_1pct_up_with_gap_expand(self):
-        # PPI 3 月累计涨幅 > 1pct、CPI 未上（≤3）→ +1、gap=扩张（上行偏早）
-        state, gap = classify_inflation(1.8, 0, 1.2, [0.0, 0.4, 0.8, 1.2])
-        assert state == 1
-        assert gap == "扩张"
+    def test_ppi_surge_cpi_mild_stays_neutral(self):
+        # PPI 累计涨幅再大，CPI 温和（1%–3%）仍判 0——PPI 不入当期判定（§1.3.2）
+        assert classify_inflation(1.8, 0) == 0
 
     def test_cpi_below_1_trend_down(self):
-        state, gap = classify_inflation(0.5, -1, 0.3, [0.3, 0.3, 0.3])
-        assert state == -1
+        assert classify_inflation(0.5, -1) == -1
+        assert classify_inflation(0.9, -1) == -1
 
-    def test_ppi_negative_consecutive_down_with_gap_converge(self):
-        # PPI < 0 连续下行、CPI 仍高（≥1）→ -1、gap=收敛（下行偏早）
-        state, gap = classify_inflation(2.2, 0, -0.6, [0.4, -0.2, -0.4, -0.6])
-        assert state == -1
-        assert gap == "收敛"
+    def test_cpi_below_1_trend_flat_stays_neutral(self):
+        # CPI < 1% 但趋势未向下 → 不判 -1（规则间隙兜底温和）
+        assert classify_inflation(0.9, 0) == 0
 
     def test_mild(self):
-        state, gap = classify_inflation(2.0, 0, 0.5, [0.3, 0.4, 0.5])
-        assert state == 0
-        assert gap == "一致"
+        assert classify_inflation(2.0, 0) == 0
 
-    def test_ppi_cum_needs_3_periods(self):
+    def test_isolation_no_ppi_input(self):
+        # PPI 退预测层：作为入参传入即抛错（§1.3.2 口径隔离）
+        with pytest.raises(IsolationViolation):
+            classify_inflation(2.0, 0, ppi_yoy=5.0)
+        with pytest.raises(IsolationViolation):
+            classify_inflation(2.0, 0, ppi_series=[1.0, 2.0, 3.0])
+
+    def test_bad_cpi_trend(self):
         with pytest.raises(ValueError):
-            classify_inflation(2.0, 0, 0.5, [0.4, 0.5])
+            classify_inflation(2.0, 5)
 
 
 # ---------------------------------------------------------------------------

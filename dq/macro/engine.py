@@ -44,9 +44,10 @@ class MacroInput:
     cpi_month: str | None = None
     cpi_yoy: float | None = None
     cpi_trend: int = 0
+    cpi_series: list[float] | None = None          # 升序月度 CPI 同比（相位驱动，§1.4）
     cpi_core_yoy: float | None = None
-    ppi_month: str | None = None
-    ppi_series: list[float] | None = None           # 升序月度 PPI 同比，≥3 期
+    ppi_month: str | None = None                   # 仅 D-24 同月校验 + 展示，不入判定
+    ppi_series: list[float] | None = None          # 仅预测层/展示，不入判定（§1.3.2）
     # ---- 货币（量唯一主判；DR001 零输入）----
     m2_trend: int | None = None                     # M2 同比趋势 ∈ {-1,0,1}
     spread_trend: int | None = None                 # M1−M2 剪刀差趋势
@@ -103,21 +104,21 @@ def _confidence(
     *,
     gdp_verified: bool | None,
     divergence: bool,
-    gap: str,
     credit_diverged: bool,
     policy_divergence: bool,
     unconfirmed: bool,
     degraded: bool,
 ) -> str:
     """置信度阶梯：高(0)/中(1)/低(2)。GDP 一致上调一档，背离下调一档；
-    PPI/CPI 背离与信用背离封顶为「中」；政策背离、未确认态、降级运行各再降一档。"""
+    信用背离封顶为「中」；政策背离、未确认态、降级运行各再降一档。
+    PPI/CPI 背离已退预测层（§1.3.2），不再封顶 confidence。"""
     i = idx
     if gdp_verified is True:
         i -= 1
     if divergence:
         i += 1
     i = max(i, 0)
-    if gap != "一致" or credit_diverged:
+    if credit_diverged:
         i = max(i, 1)
     if policy_divergence or unconfirmed or degraded:
         i += 1
@@ -143,12 +144,8 @@ def run_macro(inp: MacroInput) -> MacroSignal:
             raise ValueError("降级运行需 prev_regime（象限沿用上期）")
 
     growth = classify_growth(inp.pmi_series) if inp.pmi_series else None
-    if inp.cpi_yoy is not None and inp.ppi_series:
-        inflation, gap = classify_inflation(
-            inp.cpi_yoy, inp.cpi_trend, inp.ppi_series[-1], inp.ppi_series
-        )
-    else:
-        inflation, gap = None, "一致"
+    # §1.3.2：CPI 唯一当期判据，PPI 不入判定（传 PPI 即抛隔离错）。
+    inflation = classify_inflation(inp.cpi_yoy, inp.cpi_trend) if inp.cpi_yoy is not None else None
     money = classify_money(inp.m2_trend, inp.spread_trend)
     credit, credit_diverged = classify_credit(
         inp.afre_yoy, inp.afre_yoy_3m_ago or inp.afre_yoy,
@@ -178,7 +175,10 @@ def run_macro(inp: MacroInput) -> MacroSignal:
         regime = locate_regime(growth, inflation)
         degraded = False
         if growth != 0 and inflation != 0:
-            progress = phase_progress(regime, inp.pmi_series, inp.ppi_series)
+            # §1.4 相位驱动取当期判据：复苏/滞胀用 CPI，过热/衰退用 PMI。
+            if inp.cpi_series is None:
+                raise ValueError("主象限相位插值需要 cpi_series（§1.4 CPI 相位驱动）")
+            progress = phase_progress(regime, inp.pmi_series, inp.cpi_series)
             phase = phase_of(regime, progress)
         else:
             phase, progress = "前期", 0.0  # 中性区归并：固定前期/0
@@ -245,7 +245,6 @@ def run_macro(inp: MacroInput) -> MacroSignal:
         "gdp_verified_quarter": inp.gdp_quarter,
         "gdp_anchor": inp.gdp_yoy,
         "data_quality": data_quality,
-        "ppi_cpi_gap": gap,
     }
     growth_verified = {
         "pmi_state": growth if growth is not None else (growth or 0),
@@ -261,7 +260,6 @@ def run_macro(inp: MacroInput) -> MacroSignal:
         1,
         gdp_verified=consistent,
         divergence=data_quality == "divergence",
-        gap=gap,
         credit_diverged=credit_diverged,
         policy_divergence=policy_divergence,
         unconfirmed=sub_label == C.UNCONFIRMED_SUB_LABEL and not policy_divergence,

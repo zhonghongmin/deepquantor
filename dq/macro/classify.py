@@ -1,7 +1,7 @@
 """MC-01 四因子组状态判定（《数据策略总文档》§1.3）。
 
 规则要点：
-- 预判—验证分层（§1.3.0）：增长只由 PMI 判定，GDP 不参与当期 ±1；通胀以 CPI+PPI 预判。
+- 预判—验证分层（§1.3.0）：增长只由 PMI 判定，GDP 不参与当期 ±1；通胀以 CPI 唯一当期判据（§1.3.2，PPI 零输入、退预测层）。
 - 货币只看量（§1.3.3，D-18 铁律：DR001/任何利率零输入）；信用只看社融+中长贷两项（§1.3.4）。
 - 所有阈值取自 config，不硬编码；签名即契约 —— 传禁止入参直接抛错。
 """
@@ -84,42 +84,29 @@ def classify_growth(
 def classify_inflation(
     cpi_yoy: float,
     cpi_trend: int,
-    ppi_yoy: float,
-    ppi_series: Sequence[float],
-) -> tuple[int, str]:
-    """通胀状态与 ppi_cpi_gap ∈ {扩张, 收敛, 一致}。
+    *,
+    ppi_yoy: float | None = None,      # 占位仅用于断言隔离，禁止传值（§1.3.2）
+    ppi_series: Sequence[float] | None = None,  # 同上，PPI 不入当期判定
+) -> int:
+    """通胀状态 ∈ {+1,0,-1}（§1.3.2：CPI 唯一当期判据，PPI 零输入）。
 
-    - 上行(+1)：CPI > 3；或 PPI 3 月累计涨幅 > 1pct（成本端过热预判）。
-    - 下行(-1)：CPI < 1 且趋势向下；或 PPI < 0 且连续下行（成本端通缩）。
-    - 温和(0)：其余。
-    - 背离标注：PPI 上而 CPI 未上 → gap=扩张；PPI 下而 CPI 仍高 → gap=收敛；否则一致。
+    - 上行(+1)：CPI 同比 > 3%。
+    - 下行(-1)：CPI 同比 < 1% 且趋势向下。
+    - 温和(0)：CPI 同比 1%–3% 且趋势平稳（兜底）。
+
+    PPI→CPI 传导已收编至 §1.15 预测层，只读前瞻、不写回当期 inflation / phase /
+    仓位 / confidence。PPI 作为入参传入即抛错（口径隔离），签名即契约。
     """
+    _reject("ppi_yoy", ppi_yoy)
+    _reject("ppi_series", ppi_series)
     if cpi_trend not in (-1, 0, 1):
         raise ValueError("cpi_trend ∈ {-1,0,1}")
-    if len(ppi_series) < 3:
-        raise ValueError("ppi_series 至少 3 期（3 月累计涨幅）")
-    ppi_cum3 = ppi_series[-1] - ppi_series[-4] if len(ppi_series) >= 4 else (
-        ppi_series[-1] - ppi_series[0]
-    )
-    ppi_down_run = all(
-        ppi_series[i] < ppi_series[i - 1] for i in range(len(ppi_series) - 3, len(ppi_series))
-    ) if len(ppi_series) >= 4 else False
 
-    state = 0
-    if cpi_yoy > C.INFLATION_CPI_UP or ppi_cum3 > C.INFLATION_PPI_CUM:
-        state = 1
-    elif (cpi_yoy < C.INFLATION_CPI_DOWN and cpi_trend < 0) or (
-        ppi_yoy < 0 and ppi_down_run
-    ):
-        state = -1
-
-    if state == 1 and ppi_cum3 > C.INFLATION_PPI_CUM and cpi_yoy <= C.INFLATION_CPI_UP:
-        gap = "扩张"
-    elif state == -1 and ppi_yoy < 0 and cpi_yoy >= C.INFLATION_CPI_DOWN:
-        gap = "收敛"
-    else:
-        gap = "一致"
-    return state, gap
+    if cpi_yoy > C.INFLATION_CPI_UP:
+        return 1
+    if cpi_yoy < C.INFLATION_CPI_DOWN and cpi_trend < 0:
+        return -1
+    return 0
 
 
 # ---------------------------------------------------------------------------

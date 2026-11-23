@@ -113,17 +113,17 @@ def test_late_phase_monotonic():
 
 
 # ---------------------------------------------------------------------------
-# 相位归一化（驱动变量预判层；复苏/滞胀 PPI、过热/衰退 PMI）
+# 相位归一化（驱动变量预判层当期判据；复苏/滞胀 CPI、过热/衰退 PMI）
 # ---------------------------------------------------------------------------
 
-def test_phase_progress_recovery_uses_ppi():
-    # 复苏：通胀自谷底回升 → PPI 上行 → progress 升
+def test_phase_progress_recovery_uses_cpi():
+    # 复苏：通胀自谷底回升 → CPI 上行 → progress 升
     rising = [0.0, 0.5, 1.0, 1.5, 2.0]
     p = phase_progress("复苏", [49, 50, 51], rising)
     assert 0.0 <= p <= 1.0 and p > 0.5  # 末值即窗口 max → 1.0
 
 def test_phase_progress_stagflation_inverted():
-    # 滞胀：通胀自峰位回落 → PPI 下行 → progress 升
+    # 滞胀：通胀自峰位回落 → CPI 下行 → progress 升
     falling = [3.0, 2.5, 2.0, 1.5, 1.0]
     p = phase_progress("滞胀", [49, 48, 47], falling)
     assert p == 1.0  # 末值即窗口 min → norm 0 → 1 - 0

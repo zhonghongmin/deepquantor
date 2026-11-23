@@ -51,7 +51,7 @@
       "additionalProperties": false,
       "required": [
         "nowcast_only", "pmi_month", "cpi_month", "ppi_month",
-        "gdp_verified_quarter", "gdp_anchor", "data_quality", "ppi_cpi_gap"
+        "gdp_verified_quarter", "gdp_anchor", "data_quality"
       ],
       "properties": {
         "nowcast_only": { "type": "boolean" },
@@ -60,8 +60,7 @@
         "ppi_month": { "type": "string", "pattern": "^\\d{4}-\\d{2}$" },
         "gdp_verified_quarter": { "type": ["string", "null"], "pattern": "^\\d{4}Q[1-4]$" },
         "gdp_anchor": { "type": ["number", "null"] },
-        "data_quality": { "type": "string", "enum": ["preliminary", "gdp_verified", "divergence"] },
-        "ppi_cpi_gap": { "type": "string", "enum": ["扩张", "收敛", "一致"] }
+        "data_quality": { "type": "string", "enum": ["preliminary", "gdp_verified", "divergence"] }
       }
     },
     "next_review": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },

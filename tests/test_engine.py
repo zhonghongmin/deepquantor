@@ -18,6 +18,7 @@ def full_input(**kw) -> MacroInput:
         signal_date="2026-11-15",
         pmi_month=PERIOD, pmi_series=[50.2, 50.4, 50.6, 50.8, 51.0],
         cpi_month=PERIOD, cpi_yoy=2.0, cpi_trend=0, cpi_core_yoy=0.6,
+        cpi_series=[1.8, 1.9, 2.0],
         ppi_month=PERIOD, ppi_series=[0.2, 0.3, 0.4],
         m2_trend=1, spread_trend=1, money_month=PERIOD,
         afre_yoy=8.9, afre_yoy_3m_ago=8.0, ml_loan_yoy=3.2, ml_loan_yoy_3m_ago=2.4,
@@ -151,10 +152,10 @@ class TestMC07:
     def test_forecast_isolation(self):
         # 同一 as_of 下改写 forecast_signals，周期字段逐字段全等（T-5 隔离反例）
         fc = [{
-            "signal_id": "ppi_cpi_long", "chain": "PPI→CPI成本传导(§1.3.2)",
+            "signal_id": "ppi_cpi_long", "chain": "PPI→CPI成本传导(§1.15)",
             "basis_period": PERIOD, "lead_window": "3-6m", "direction": "up",
             "confidence": "medium", "hit_rate_status": "pending",
-            "invalid_if": ["ppi_cpi_gap=expand"], "as_of": "2026-10-31",
+            "invalid_if": ["ppi_up_cpi_flat"], "as_of": "2026-10-31",
         }]
         s1 = run_macro(full_input())
         s2 = run_macro(full_input(forecast_signals=fc))
@@ -203,12 +204,16 @@ class TestNowcastVerification:
         assert s1.phase_progress == s2.phase_progress
         assert s1.audit["equity_weight_base"] == s2.audit["equity_weight_base"]
 
-    def test_ppi_leads_cpi_confidence_medium(self):
-        # PPI 3 月累计 >1pct、CPI 仍在 1–3% → inflation=+1、gap=扩张、confidence=中
-        s = run_macro(full_input(ppi_series=[0.0, 0.5, 1.2]))
-        assert s.factors["inflation"] == 1
-        assert s.vintage["ppi_cpi_gap"] == "扩张"
-        assert s.confidence == "中"
+    def test_ppi_isolated_from_current_state(self):
+        # §1.3.2 / §1.11：PPI 连续 3 月累计 >1pct、CPI 仍 1%–3% → inflation=0，
+        # 相位 / 基准仓位 / confidence 与不含 PPI 基准全等；PPI 不入 vintage 契约。
+        s_base = run_macro(full_input())
+        s_ppi = run_macro(full_input(ppi_series=[0.0, 0.5, 1.2, 2.0]))
+        assert s_ppi.factors["inflation"] == 0
+        assert s_ppi.phase_progress == s_base.phase_progress
+        assert s_ppi.audit["equity_weight_base"] == s_base.audit["equity_weight_base"]
+        assert s_ppi.confidence == s_base.confidence
+        assert "ppi_cpi_gap" not in s_ppi.vintage
 
 
 # ---------------------------------------------------------------------------

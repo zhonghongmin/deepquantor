@@ -2,7 +2,7 @@
 
 - 每个主象限（增长/通胀均非零）按「驱动下一翻转的变量」连续水平做滚动窗口
   min-max 归一化得 phase_progress ∈ [0,1]；< 0.5 → 前期，≥ 0.5 → 后期。
-- 驱动变量一律取预判层：复苏/滞胀 → PPI 同比，过热/衰退 → PMI；GDP 不作驱动。
+- 驱动变量一律取预判层当期判据：复苏/滞胀 → CPI 同比，过热/衰退 → PMI；GDP 与 PPI 不作驱动。
 - 中性区归并后固定 前期 / 0（由 locate.locate_phase 处理）。
 - 后期线性插值向时钟下一象限倾斜，翻转瞬间零跳变。
 """
@@ -17,20 +17,20 @@ from .locate import center_of
 def phase_progress(
     regime: str,
     pmi_series: Sequence[float],
-    ppi_series: Sequence[float],
+    cpi_series: Sequence[float],
     window: int = C.PHASE_WINDOW_W,
 ) -> float:
     """phase_progress ∈ [0,1]（滚动窗口 min-max 归一化）。
 
-    方向语义（§1.4 相位表）：
-    - 复苏：通胀自谷底回升 → norm(PPI)
+    方向语义（§1.4 相位表，驱动变量取预判层当期判据）：
+    - 复苏：通胀自谷底回升 → norm(CPI)
     - 过热：增长沿上行腿推进 → norm(PMI)
-    - 滞胀：通胀自峰位回落 → 1 − norm(PPI)
+    - 滞胀：通胀自峰位回落 → 1 − norm(CPI)
     - 衰退：增长自谷底回升 → norm(PMI)
-    窗口内 max==min（无波动）→ 0.0。
+    窗口内 max==min（无波动）→ 0.0。PPI 不入相位驱动（§1.3.2）。
     """
     driver = C.PHASE_DRIVER[regime]
-    series = list(ppi_series if driver == "ppi" else pmi_series)[-window:]
+    series = list(cpi_series if driver == "cpi" else pmi_series)[-window:]
     if not series:
         raise ValueError(f"相位驱动序列缺失：{regime} 需要 {driver}")
     lo, hi = min(series), max(series)

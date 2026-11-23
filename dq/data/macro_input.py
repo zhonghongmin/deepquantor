@@ -160,6 +160,8 @@ def build_macro_input(conn, dialect: str, month_end: dt.date,
         raise ValueError("PPI 同比序列不足 3 期")
     cpi_vals = [v for _, v in cpi]
     cpi_trend = _sign(cpi_vals[-1] - cpi_vals[-4]) if len(cpi_vals) >= 4 else 0
+    # §1.4 相位驱动：复苏/滞胀用 CPI 连续水平（原 PPI 驱动已废止）
+    cpi_series = cpi_vals[-24:]
 
     # ---- 货币（量）：M2 同比趋势 + M1−M2 剪刀差趋势 ----
     m2 = _series(yoys, "M2")
@@ -203,6 +205,7 @@ def build_macro_input(conn, dialect: str, month_end: dt.date,
         pmi_month=pmi_month, pmi_series=pmi_series,
         gdp_yoy=gdp_yoy, gdp_quarter=gdp_quarter,
         cpi_month=cpi[-1][0], cpi_yoy=cpi_vals[-1], cpi_trend=cpi_trend,
+        cpi_series=cpi_series,
         ppi_month=ppi[-1][0], ppi_series=[v for _, v in ppi],
         m2_trend=m2_trend, spread_trend=spread_trend, money_month=m2[-1][0],
         afre_yoy=afre_yoy, afre_yoy_3m_ago=afre_yoy_3m_ago,
