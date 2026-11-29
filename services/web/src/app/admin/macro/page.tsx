@@ -279,15 +279,20 @@ export default function MacroPage() {
                 <tr><th>时间</th><th>规则编号</th><th>指标 / 细项</th><th>触发情况</th><th>级别</th></tr>
               </thead>
               <tbody>
-                {data!.hitLog.map((h, k) => (
-                  <tr key={k}>
-                    <td data-l="时间" className="mono">{h.time}</td>
-                    <td data-l="规则编号" className="mono">{h.ruleCode}</td>
-                    <td data-l="指标 / 细项">{h.indicator}</td>
-                    <td data-l="触发情况">{h.detail}</td>
-                    <td data-l="级别">{h.level}</td>
-                  </tr>
-                ))}
+                {data!.hitLog.map((h, k) => {
+                  const lvTxt = { warn: "预警", info: "提示", ref: "参考" }[h.level] ?? h.level;
+                  return (
+                    <tr key={k} style={h.level === "warn" ? { background: "rgba(229,72,77,.08)" } : undefined}>
+                      <td data-l="时间" className="mono">{h.time}</td>
+                      <td data-l="规则编号" className="mono">{h.ruleCode}</td>
+                      <td data-l="指标 / 细项">{h.indicator}</td>
+                      <td data-l="触发情况">{h.detail}</td>
+                      <td data-l="级别">
+                        <span className={`tag ${h.level === "warn" ? "bad" : h.level === "ref" ? "ok" : "gray"}`}>{lvTxt}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

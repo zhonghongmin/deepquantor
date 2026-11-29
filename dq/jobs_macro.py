@@ -41,7 +41,16 @@ def macro_monthly(ctx: JobContext) -> JobResult:
     from .data.storage import upsert_dataframe
     dialect = services.get("dialect", "postgres")
     n = upsert_dataframe(conn, table, df, key_cols, dialect=dialect)
-    return JobResult(0, f"macro-monthly 落库 {n} 行：{ctx.window_date} 期 {inp.signal_date}")
+
+    # AD-14：预警命中评估（零写回 macro_signal，D-25；评估失败不阻塞主链路，NFR-03）
+    note = ""
+    try:
+        from .macro.warn_engine import evaluate_asof
+        hits = evaluate_asof(conn, str(inp.signal_date), ctx.run_id, dialect=dialect)
+        note = f"；预警命中 {hits} 条"
+    except Exception as e:  # noqa: BLE001 —— 评估失败仅记日志，不回滚信号落库
+        note = f"；预警评估失败（不阻塞）：{e}"
+    return JobResult(0, f"macro-monthly 落库 {n} 行：{ctx.window_date} 期 {inp.signal_date}{note}")
 
 
 def macro_daily(ctx: JobContext) -> JobResult:

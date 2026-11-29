@@ -27,14 +27,14 @@ export interface ValidItem {
   dec: number;
 }
 
-/** ② 命中日志（只读；字段=时间/规则编号/指标/触发情况/级别，PRD P10）。
- *  命中引擎 P3（AD-14）落库后填充，骨架期恒空数组，不兜底 0 值。 */
+/** ② 命中日志（只读；AD-14）：来自 signal.macro_warn_hit，仅 SELECT，
+ *  零写回 macro_signal（D-25）。表未建 / 无记录 → 空数组（缺数空态，不兜底）。 */
 export interface HitLogRow {
   time: string;
   ruleCode: string;
   indicator: string;
   detail: string;
-  level: string;
+  level: string; // warn 预警 / info 提示 / ref 参考
 }
 
 export interface MacroData {
@@ -92,6 +92,30 @@ export async function getMacro(): Promise<MacroData> {
          ORDER BY indicator_code, period`,
     ),
   ]);
+
+  // ---- ② 命中日志：只读 signal.macro_warn_hit；表未建 / 无记录 → 空数组（不兜底） ----
+  const b0 = bq.rows[0];
+  const hitLog: HitLogRow[] = await (async () => {
+    if (b0?.as_of == null) return [];
+    try {
+      const hq = await db.query(
+        `SELECT to_char(hit_time, 'YYYY-MM-DD HH24:MI') AS hit_time,
+                rule_code, indicator, detail, level
+           FROM signal.macro_warn_hit
+          WHERE as_of = $1 ORDER BY hit_time DESC, rule_code`,
+        [b0.as_of instanceof Date ? fmtDate(b0.as_of) : String(b0.as_of)],
+      );
+      return hq.rows.map((x) => ({
+        time: String(x.hit_time),
+        ruleCode: String(x.rule_code),
+        indicator: String(x.indicator),
+        detail: String(x.detail),
+        level: String(x.level),
+      }));
+    } catch {
+      return []; // 表未迁移/库异常 → 缺数空态，不造数
+    }
+  })();
 
   // ---- 指标序列：全部来自真实落库值（同比优先，无同比取原值），缺期即断开 ----
   const seq = new Map<string, Map<string, number>>();
@@ -208,5 +232,5 @@ export async function getMacro(): Promise<MacroData> {
     dataAsOf = periods.length ? periods[periods.length - 1] : null;
   }
 
-  return { available: true, dataAsOf, batch, series, valid, hitLog: [] };
+  return { available: true, dataAsOf, batch, series, valid, hitLog };
 }

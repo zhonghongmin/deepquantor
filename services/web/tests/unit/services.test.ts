@@ -172,6 +172,7 @@ describe("macro.ts（两区稿）", () => {
   it("A-AD10-05/06：批次与 data_as_of 取自已落库批次 as_of，非 now()", async () => {
     state.handler = (sql) => {
       if (/macro_signal/.test(sql)) return [{ as_of: new Date("2026-10-31") }];
+      if (/macro_warn_hit/.test(sql)) return []; // 命中日志查询（AD-14）
       return [{ indicator_code: "PMI", period: "2026-10", val: 50.2, yoy: null }];
     };
     const d = await macro.getMacro();
@@ -208,6 +209,41 @@ describe("macro.ts（两区稿）", () => {
     expect(d.valid.find((x) => x.key === "ppi")?.mainValues.length).toBeGreaterThan(0);
     expect(d.valid.find((x) => x.key === "profit")?.mainValues).toEqual([]);
     expect(d.valid.find((x) => x.key === "profit")?.source).toContain("industrial_profit");
+  });
+
+  it("AD-14 命中日志映射：hit_time/rule_code/indicator/detail/level → time/ruleCode/…", async () => {
+    state.handler = (sql) => {
+      if (/macro_signal/.test(sql)) return [{ as_of: "2026-10-31" }];
+      if (/macro_warn_hit/.test(sql)) {
+        return [{
+          hit_time: "2026-11-15 10:00", rule_code: "AL-01", indicator: "CPI",
+          detail: "CPI 1.3 触发阈值（>1.2）", level: "warn",
+        }];
+      }
+      return [];
+    };
+    const d = await macro.getMacro();
+    expect(d.hitLog).toEqual([{
+      time: "2026-11-15 10:00", ruleCode: "AL-01", indicator: "CPI",
+      detail: "CPI 1.3 触发阈值（>1.2）", level: "warn",
+    }]);
+  });
+
+  it("N-AD14 兜底反例：命中日志表不可用 → 空数组（缺数空态，不造数）", async () => {
+    state.handler = (sql) => {
+      if (/macro_signal/.test(sql)) return [{ as_of: "2026-10-31" }];
+      if (/macro_warn_hit/.test(sql)) throw new Error("relation does not exist");
+      return [];
+    };
+    const d = await macro.getMacro();
+    expect(d.hitLog).toEqual([]);
+    expect(d.batch).toBe("2026-10-31"); // 主数据不受日志表异常影响
+  });
+
+  it("批次为空 → 命中日志不查询恒空（无已落库批次即无日志）", async () => {
+    state.handler = () => [];
+    const d = await macro.getMacro();
+    expect(d.hitLog).toEqual([]);
   });
 });
 
