@@ -2,8 +2,6 @@
 import json
 import os
 
-import pytest
-
 from dq.data.aux_ingest import (
     AUDIT_PAIRS,
     SEED_JSON,
@@ -11,7 +9,6 @@ from dq.data.aux_ingest import (
     json_to_rows,
     load_seed,
 )
-
 
 # ---- seed 可载入且覆盖完整 ----
 

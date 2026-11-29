@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """宏观辅助指标 · 采集器（akshare NBS 新网关 + 央行官网 双适配器）
 
 补齐管理端「宏观数据」4 张维度卡的主/辅指标。2026-11-21 版本核查复核结论：
@@ -43,7 +42,6 @@ import json
 import math
 import os
 import re
-import sys
 import time
 import urllib.parse
 from datetime import datetime
@@ -187,7 +185,8 @@ def _check_akshare():
     if ver < NBS_MIN_VERSION:
         warnings.warn(
             f"akshare {ak.__version__} 低于实测可用版本 {NBS_MIN_VERSION}；"
-            "若 NBS 取数报 WAF 403 请升级：python3 -m pip install -U akshare")
+            "若 NBS 取数报 WAF 403 请升级：python3 -m pip install -U akshare",
+            stacklevel=2)
     return ak
 
 
@@ -266,7 +265,7 @@ def nbs_cpi_series(months):
     for path in NBS_CPI_SEGMENTS:
         try:
             df = nbs_fetch(path, "LAST120")
-        except Exception as e:                      # noqa: BLE001
+        except Exception:                      # noqa: BLE001
             continue                                # 不存在的年份段（如 2016-2020）跳过
         part = nbs_to_series(df, NBS_CPI_ROWS, months, minus100=True)
         for k, seq in part.items():
@@ -564,11 +563,11 @@ def parse_pbc_wide(url, wanted):
     for ri in range(month_row_idx + 1, min(month_row_idx + 4, len(trs))):
         labels = {col: c.get_text(" ", strip=True)
                   for col, c in expand_row(trs[ri]).items()}
-        if any("增速" in l or "Growth" in l for l in labels.values()):
-            for col, l in labels.items():
-                if "增速" in l or "Growth" in l:
+        if any("增速" in name or "Growth" in name for name in labels.values()):
+            for col, name in labels.items():
+                if "增速" in name or "Growth" in name:
                     kind_of_col[col] = "growth"
-                elif "存量" in l or "Stock" in l:
+                elif "存量" in name or "Stock" in name:
                     kind_of_col[col] = "stock"
             break
 
@@ -631,7 +630,7 @@ def collect_official(n_months=6, end_month=None, verbose=True, max_pages=None, p
         raise RuntimeError("未在统计局发布栏目找到 PMI 新闻稿")
     picked = pick_pmi_reports(pmi_titles, months)
     pmi = {}
-    for t, u in picked:
+    for _t, u in picked:
         merge_pmi(pmi, parse_pmi(u))
     log(f"[统计局] PMI 稿 {len(pmi_titles)} 篇，区间均匀选 {len(picked)} 篇合并；"
         f"生产覆盖 {len(pmi.get('生产', {}))} 期")
