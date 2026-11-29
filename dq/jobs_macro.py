@@ -168,7 +168,53 @@ def macro_aux(ctx: JobContext) -> JobResult:
     return JobResult(0, f"macro-aux 落库 {n} 行（9 个辅助码）[{provenance}]{note}")
 
 
+def macro_valid(ctx: JobContext) -> JobResult:
+    """宏观验证层六项数据采集（G4 / AD-13）：NBS 目录树 + NBS 新闻稿 + 金十同比。
+
+    16 码（PPI 细项 5 / 工业利润 2 / 固投 3 / 社零 3 / 工增 1 / 进出口同比 2）→
+    market.macro_indicator（freq='M'，val=同比%，yoy 留空）。
+    在线采集失败降级 seed JSON；值域体检不通过拒写（纪律②：宁可缺数不灌错口径）。
+    """
+    import pandas as pd
+
+    from .data.storage import upsert_dataframe
+    from .data.valid_collector import collect_valid
+    from .data.valid_ingest import audit_range, data_to_rows, load_seed
+
+    services = ctx.services
+    conn = services["conn"]
+    table = services.get("macro_indicator_table", "market.macro_indicator")
+    key_cols = ("indicator_code", "freq", "period")
+    months = int(services.get("valid_months", 8))  # 8 取 6 期有效窗口
+
+    # ---- 取数：在线优先，失败降级 seed ----
+    data, provenance = None, ""
+    try:
+        data = collect_valid(months)
+        provenance = f"在线采集（NBS+新闻稿+金十，{months} 期窗口）"
+    except Exception as exc:  # noqa: BLE001 —— 降级 seed，不阻断
+        print(f"[macro-valid] 在线采集失败降级 seed JSON：{type(exc).__name__}: {exc}")
+    if data is None:
+        data = load_seed()
+        provenance = "seed JSON（dq/data/seeds/macro_valid.json，2026-11-29 实采）"
+
+    # ---- 值域体检：越界 → 拒写全部 ----
+    violations = audit_range(data)
+    if violations:
+        return JobResult(1, "macro-valid 值域体检未通过，拒绝入库：\n  " + "\n  ".join(violations))
+
+    rows = data_to_rows(data)
+    if not rows:
+        return JobResult(0, "macro-valid 无可入库行（采集空 + seed 缺失？）")
+    for r in rows:
+        r["run_id"] = ctx.run_id
+    n = upsert_dataframe(conn, table, pd.DataFrame(rows), key_cols,
+                         dialect=services.get("dialect", "postgres"))
+    return JobResult(0, f"macro-valid 落库 {n} 行（16 个验证层码）[{provenance}]")
+
+
 register_job("macro-daily", macro_daily)
 register_job("macro-monthly", macro_monthly)
 register_job("macro-indicators", macro_indicators)
 register_job("macro-aux", macro_aux)
+register_job("macro-valid", macro_valid)
