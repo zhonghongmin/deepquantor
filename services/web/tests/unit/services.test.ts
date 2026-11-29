@@ -5,7 +5,7 @@
  *  - P1 对账 OV-2：L1 与 #monitor 同源计数（COUNT FILTER 口径）
  *  - P2 MO-5：缺失项置顶、官方最新可获取缺日历 → null（前端空态）
  *  - DL-07：被引用即拒绝删除；DL-08：三处同一事务 + 失败 ROLLBACK
- *  - MC-05 只读契约：#macro 只读 signal.macro_signal；预测信号 status 原样透传（pending）
+ *  - MC-05 只读契约：#macro 两区稿只读展示，返回结构零结论字段（无 regime/asset_alloc/equity_weight）
  */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -166,43 +166,48 @@ describe("datamgmt.ts", () => {
 });
 
 // ─────────────────────────────────────────────────────────────
-// macro.ts（P10 只读契约）
+// macro.ts（P10 两区稿：数据观察页，只读、零结论字段）
 // ─────────────────────────────────────────────────────────────
-describe("macro.ts", () => {
-  it("只读信号行映射：Date/字符串双形态、空值规范化（MC-05）", async () => {
+describe("macro.ts（两区稿）", () => {
+  it("A-AD10-05/06：批次与 data_as_of 取自已落库批次 as_of，非 now()", async () => {
     state.handler = (sql) => {
-      if (/macro_forecast/.test(sql)) {
-        return [{ signal_id: "f1", lead_window: "6m", direction: "宽货币", hit_rate_status: "pending" }];
-      }
-      if (/LIMIT 60/.test(sql)) {
-        return [{ as_of: new Date("2026-10-31"), regime: "复苏" }, { as_of: "2026-09-30", regime: "衰退" }];
-      }
-      return [{
-        as_of: new Date("2026-10-31"), regime: "复苏", money_credit: null,
-        equity_weight: null, confidence: null, signal_json: null,
-      }];
+      if (/macro_signal/.test(sql)) return [{ as_of: new Date("2026-10-31") }];
+      return [{ indicator_code: "PMI", period: "2026-10", val: 50.2, yoy: null }];
     };
     const d = await macro.getMacro();
-    expect(d.signal?.asOf).toBe("2026-10-31"); // Date 形态
-    expect(d.signal?.moneyCredit).toBeNull();
-    expect(d.signal?.equityWeight).toBeNull();
-    expect(d.signal?.signalJson).toBeNull();
-    expect(d.history[0].asOf).toBe("2026-10-31");
-    expect(d.forecasts[0].status).toBe("pending"); // 只读派生，不写回
+    expect(d.available).toBe(true);
+    expect(d.batch).toBe("2026-10-31");
+    expect(d.dataAsOf).toBe("2026-10-31");
+    expect(d.hitLog).toEqual([]); // 命中引擎 P3 接入，骨架期恒空
+    expect(d.series).toHaveLength(4);
+    expect(d.valid).toHaveLength(6);
   });
 
-  it("字符串形态 as_of + 数值权重/置信规范化", async () => {
+  it("无信号批次 → data_as_of 回落指标最新期，batch=null（页头仍非 now()）", async () => {
     state.handler = (sql) => {
-      if (/macro_forecast/.test(sql) || /LIMIT 60/.test(sql)) return [];
-      return [{
-        as_of: "2026-10-31", regime: "复苏", money_credit: "双宽",
-        equity_weight: "0.62", confidence: "0.6",
-        signal_json: { phase: "复苏", asset_alloc: { stock: 62 } },
-      }];
+      if (/macro_signal/.test(sql)) return [];
+      return [{ indicator_code: "CPI", period: "2026-09", val: null, yoy: 0.4 }];
     };
     const d = await macro.getMacro();
-    expect(d.signal).toMatchObject({ asOf: "2026-10-31", moneyCredit: "双宽", equityWeight: 0.62, confidence: 0.6 });
-    expect(d.signal?.signalJson).toEqual({ phase: "复苏", asset_alloc: { stock: 62 } });
+    expect(d.dataAsOf).toBe("2026-09");
+    expect(d.batch).toBeNull();
+  });
+
+  it("Spec §3 字段白名单：返回结构不含 regime / asset_alloc / equity_weight", async () => {
+    state.handler = () => [];
+    const d = await macro.getMacro();
+    expect(JSON.stringify(d)).not.toMatch(/regime|asset_alloc|equity_weight/);
+  });
+
+  it("A-AD13-05 验证层缺数 → 空数组（前端「待发布」空态，不补零不外推）", async () => {
+    state.handler = (sql) => {
+      if (/macro_signal/.test(sql)) return [];
+      return [{ indicator_code: "PPI", period: "2026-09", val: 97.8, yoy: -0.1 }];
+    };
+    const d = await macro.getMacro();
+    expect(d.valid.find((x) => x.key === "ppi")?.mainValues.length).toBeGreaterThan(0);
+    expect(d.valid.find((x) => x.key === "profit")?.mainValues).toEqual([]);
+    expect(d.valid.find((x) => x.key === "profit")?.source).toContain("industrial_profit");
   });
 });
 

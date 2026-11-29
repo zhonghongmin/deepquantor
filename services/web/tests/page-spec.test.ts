@@ -184,60 +184,87 @@ describe("P6 #advice 符合性（AD-08）", () => {
 });
 
 // ─────────────────────────────────────────────────────────────
-// P10 宏观数据 #macro（AD-10 五区单列）
+// P10 宏观数据观察 #macro（AD-10 两区稿，PRD §5.9.3 P10）
 // ─────────────────────────────────────────────────────────────
-describe("P10 #macro 符合性（AD-10）", () => {
-  it("AD-10 五区标题齐全且顺序固定：①主判→②数据支撑→③预警→④预测→⑤回溯", async () => {
+describe("P10 #macro 符合性（AD-10 两区稿）", () => {
+  it("A-AD10-04 两区单列：仅 ① 数据支撑 + ② 命中日志，区级标题恰为 2 且顺序固定", async () => {
     const html = await page("/admin/macro");
-    const marks = ["① 当前结论", "② 数据支撑", "③ 日频辅助预警", "④ 预测信号", "⑤ 周期回溯"];
-    let pos = -1;
-    for (const m of marks) {
-      const i = html.indexOf(m);
-      expect(i, `区块缺失或顺序错误：${m}`).toBeGreaterThan(pos);
-      pos = i;
+    const i1 = html.indexOf("① 数据支撑");
+    const i2 = html.indexOf("② 指标监控预警命中日志");
+    expect(i1).toBeGreaterThan(-1);
+    expect(i2).toBeGreaterThan(i1);
+    const marks = html.match(/<h3>① |<h3>② /g) ?? [];
+    expect(marks.length).toBe(2);
+  });
+
+  it("A-AD10-01/02/03/08 旧区节点数 = 0：周期判定 / 周期回溯 / 配置占比 / 预测信号 / 日频预警整体删除", async () => {
+    const html = await page("/admin/macro");
+    for (const banned of [
+      "① 当前结论", "③ 日频辅助预警", "④ 预测信号", "⑤ 周期回溯",
+      "周期判定", "周期回溯", "资产配置", "风格偏好", "配置占比", "九宫格", "回看历史批次",
+    ]) {
+      expect(html, `旧区残留：${banned}`).not.toContain(banned);
     }
   });
 
-  it("AD-10 ②【即判失败：补零/前值填充】4 张维度卡存在，折线区空态、无伪造序列", async () => {
+  it("A-AD10-05/06 页头 data_as_of 与批次来自已落库数据，非 now()（源级，剔除注释）", async () => {
     const html = await page("/admin/macro");
-    const sec2 = slice(html, "② 数据支撑", "③ 日频辅助预警");
+    expect(html).toContain("数据截至");
+    expect(html).toContain("批次");
+    const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    const svc = strip(readFileSync(join(ROOT, "src/services/macro.ts"), "utf-8"));
+    expect(svc).not.toMatch(/toISOString|new Date\(\)/);
+  });
+
+  it("A-AD10-07 四态齐备：加载 / 空 / 错误 / 无权限（源级）", () => {
+    const s = readFileSync(join(ROOT, "src/app/admin/macro/page.tsx"), "utf-8");
+    expect(s).toContain("加载中");
+    expect(s).toContain("暂无已落库数据");
+    expect(s).toContain("数据加载失败");
+    expect(s).toContain("无权限");
+  });
+
+  it("A-AD13-01/03/05 结构：4 张核心维度卡 + 验证层 6 项；缺项「待发布」且不画折线", async () => {
+    const html = await page("/admin/macro");
+    const sec1 = slice(html, "① 数据支撑", "② 指标监控预警命中日志");
     for (const dim of ["经济 · 产出", "通胀", "货币", "信用"]) {
-      expect(sec2, `维度卡缺失：${dim}`).toContain(dim);
+      expect(sec1, `维度卡缺失：${dim}`).toContain(dim);
     }
-    // 采数未落库 → 每卡空态（4 处），且不渲染任何 SVG 折线点集
-    expect((sec2.match(/待数据落库/g) ?? []).length).toBe(4);
-    expect(sec2).not.toContain("polyline");
-    expect(sec2).not.toContain("points=");
+    for (const nm of ["PPI 同比及细项", "工业企业利润", "固定资产投资", "社会消费品零售", "工业增加值", "进出口"]) {
+      expect(sec1, `验证层卡缺失：${nm}`).toContain(nm);
+    }
+    // 空库：6 项验证层数据未落库 → 恰 6 处「待发布」空态，不画折线
+    expect((sec1.match(/待发布/g) ?? []).length).toBe(6);
+    expect(sec1).not.toContain("polyline");
+    expect(sec1).not.toContain("points=");
   });
 
-  it("AD-10 ③ D-30 后移：空态占位「后续迭代 · D-30」，区块内零数据行", async () => {
+  it("N-AD13-01/02/03 走势防造假：无环比字样、无变化量文案，方向仅箭头", async () => {
     const html = await page("/admin/macro");
-    const sec3 = slice(html, "③ 日频辅助预警", "④ 预测信号");
-    expect(sec3).toContain("后续迭代 · D-30");
-    expect(sec3).not.toContain("<td");
-    expect(sec3).not.toContain("<tr");
+    expect(html, "不得出现「环比」").not.toContain("环比");
+    expect(html, "不得出现变化量文案").not.toContain("期前");
+    const s = readFileSync(join(ROOT, "src/app/admin/macro/page.tsx"), "utf-8");
+    expect((s.match(/dt-arrow/g) ?? []).length).toBeGreaterThan(0); // 方向以箭头呈现
   });
 
-  it("AD-10 ④【即判失败：伪造命中率】预测信号仅「待回测」，无百分比数值", async () => {
-    const html = await page("/admin/macro");
-    const sec4 = slice(html, "④ 预测信号", "⑤ 周期回溯");
-    expect(sec4).toContain("待回测");
-    expect(sec4).not.toMatch(/\d+(\.\d+)?\s*%/);
+  it("Spec §3 页面字段白名单：macro.ts / page.tsx 代码不含 regime / asset_alloc / equity_weight", () => {
+    const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    for (const f of ["src/services/macro.ts", "src/app/admin/macro/page.tsx"]) {
+      const s = strip(readFileSync(join(ROOT, f), "utf-8"));
+      expect(s, `${f} 出现禁用字段`).not.toMatch(/regime|asset_alloc|equity_weight/);
+    }
   });
 
-  it("AD-10 ⑤ 回溯不足 5 年 → 「待回测」空态，且标注示例数据性质", async () => {
+  it("A-AD14-01/02 命中日志只读：无配置入口、无规则表；N-AD14-03 日频行移除；D-19 零写回标注", async () => {
     const html = await page("/admin/macro");
-    const sec5 = slice(html, "⑤ 周期回溯");
-    expect(sec5).toMatch(/待回测|示例数据|历史批次/);
-  });
-
-  it("D-18 DR001 零输入：主判区不引用日频利率字段", async () => {
-    const html = await page("/admin/macro");
+    const sec2 = slice(html, "② 指标监控预警命中日志");
+    expect(sec2).not.toContain("新增规则");
+    expect(sec2).not.toContain("规则类型");
+    expect(sec2).not.toContain("启用");
     expect(html).not.toContain("DR001");
-  });
-
-  it("MC-05 只读契约：页面标注只读 signal.macro_signal、不重算", async () => {
-    expect(await page("/admin/macro")).toContain("只读 signal.macro_signal");
+    expect(html).not.toContain("量价背离");
+    expect(html).toContain("只读");
+    expect(html).toContain("零写回");
   });
 });
 

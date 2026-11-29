@@ -1,6 +1,6 @@
-/** 统一 API 响应结构（硬约束 8：接口统一 {code, message, data}） */
+/** 统一 API 响应结构（硬约束 8：接口统一 {code, message, data}；code 含 403 无权限态） */
 export interface ApiResponse<T> {
-  code: 0 | 1;
+  code: number;
   message: string;
   data: T;
 }

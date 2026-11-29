@@ -56,11 +56,14 @@ describe("离线降级（未配置 DATABASE_URL）", () => {
     expect((await monitor.getMonitor()).items).toEqual([]);
   });
 
-  it("macro：signal=null、history/forecast 空", async () => {
+  it("macro：available=false、dataAsOf/batch=null、series/valid/hitLog 空（两区稿）", async () => {
     const d = await macro.getMacro();
-    expect(d.signal).toBeNull();
-    expect(d.history).toEqual([]);
-    expect(d.forecasts).toEqual([]);
+    expect(d.available).toBe(false);
+    expect(d.dataAsOf).toBeNull();
+    expect(d.batch).toBeNull();
+    expect(d.series).toEqual([]);
+    expect(d.valid).toEqual([]);
+    expect(d.hitLog).toEqual([]);
   });
 
   it("advice：available=false（走 probe 降级分支）", async () => {
