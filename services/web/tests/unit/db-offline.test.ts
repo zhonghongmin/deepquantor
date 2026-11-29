@@ -29,6 +29,7 @@ describe("离线降级（未配置 DATABASE_URL）", () => {
   let macro: typeof import("../../src/services/macro");
   let advice: typeof import("../../src/services/advice");
   let datamgmt: typeof import("../../src/services/datamgmt");
+  let warnrule: typeof import("../../src/services/warnrule");
 
   beforeAll(async () => {
     db = await import("../../src/services/db");
@@ -37,6 +38,7 @@ describe("离线降级（未配置 DATABASE_URL）", () => {
     macro = await import("../../src/services/macro");
     advice = await import("../../src/services/advice");
     datamgmt = await import("../../src/services/datamgmt");
+    warnrule = await import("../../src/services/warnrule");
   });
 
   it("db：getPool()=null，probe 不可用带原因", async () => {
@@ -70,6 +72,13 @@ describe("离线降级（未配置 DATABASE_URL）", () => {
     const d = await advice.getAdvice();
     expect(d.available).toBe(false);
     expect(d.signal).toBeNull();
+  });
+
+  it("warnrule：available=false、rules/indicators 空（AD-02 离线降级）", async () => {
+    const d = await warnrule.getWarnRules();
+    expect(d.available).toBe(false);
+    expect(d.rules).toEqual([]);
+    expect(d.indicators).toEqual([]);
   });
 
   it("datamgmt：getDataMgmt 空、deleteDataItem 直接拒绝（数据库不可用）", async () => {

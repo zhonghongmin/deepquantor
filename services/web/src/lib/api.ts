@@ -25,6 +25,18 @@ export async function apiPost<T>(url: string, body?: unknown): Promise<ApiRespon
   return res.json();
 }
 
+export async function apiPut<T>(url: string, body?: unknown): Promise<ApiResponse<T>> {
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    return { code: 1, message: `HTTP ${res.status}`, data: null as T };
+  }
+  return res.json();
+}
+
 export async function apiDelete<T>(url: string, body?: unknown): Promise<ApiResponse<T>> {
   const res = await fetch(url, {
     method: "DELETE",

@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiGet, apiPost, apiDelete } from "@/lib/api";
+import { apiGet, apiPost, apiPut, apiDelete } from "@/lib/api";
 import { EmptyState } from "@/components/EmptyState";
 import type { ApiResponse } from "@/lib/api";
 import type { DataMgmtData, DataItemRow, JobRow } from "@/services/datamgmt";
+import type { WarnRuleData, WarnRuleRow } from "@/services/warnrule";
+import { RULE_TYPE_TXT, RULE_LEVEL_TXT } from "@/lib/warnrule-meta";
 
 /** P3 数据管理（AD-02 / SC-06 / DL-05）：数据项 / 定时任务两 Tab，唯一数据资产写入口。 */
 
 interface RefRow { usedBy: string; kind: string; note: string | null }
 
 export default function DataMgmtPage() {
-  const [tab, setTab] = useState<"items" | "jobs">("items");
+  const [tab, setTab] = useState<"items" | "jobs" | "warn">("items");
   const [data, setData] = useState<DataMgmtData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [cat, setCat] = useState("");
@@ -78,6 +80,7 @@ export default function DataMgmtPage() {
       <div className="tabs">
         <button className={tab === "items" ? "active" : ""} onClick={() => setTab("items")}>数据项</button>
         <button className={tab === "jobs" ? "active" : ""} onClick={() => setTab("jobs")}>定时任务</button>
+        <button className={tab === "warn" ? "active" : ""} onClick={() => setTab("warn")}>预警规则</button>
       </div>
 
       {tab === "items" && (
@@ -186,6 +189,8 @@ export default function DataMgmtPage() {
         </div>
       )}
 
+      {tab === "warn" && <WarnRuleTab />}
+
       {toast && (
         <div className="foot-note" onClick={() => setToast(null)} style={{ cursor: "pointer" }}>{toast}</div>
       )}
@@ -293,6 +298,283 @@ function ItemForm({ initial, onClose, onSaved }: {
           onChange={(e) => setForm({ ...form, publish_slot: e.target.value })} /></label>
         <label>归属定时任务 <input className="w-full" type="text" value={form.job_code}
           onChange={(e) => setForm({ ...form, job_code: e.target.value })} /></label>
+      </div>
+      {msg && <p className="foot-note" style={{ color: "var(--red)" }}>{msg}</p>}
+      <div className="flex gap-2 justify-end mt-3">
+        <button className="btn ghost" onClick={onClose}>取消</button>
+        <button className="btn" onClick={save}>保存</button>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// AD-02 预警规则配置（R-AD-17）：增删改 + 数据项下拉同源 + 必填校验
+// 零写回（D-25）：仅写 signal.macro_warn_rule，与信号库隔离
+// ─────────────────────────────────────────────────────────────
+
+/** 触发条件摘要（表格展示）。 */
+function condSummary(r: WarnRuleRow): string {
+  const c = r.condition as Record<string, unknown>;
+  const f = (v: unknown) => (typeof v === "number" ? `${v}` : String(v ?? ""));
+  if (r.ruleType === "threshold") {
+    const or = Array.isArray(c.or) ? (c.or as Record<string, unknown>[]) : [];
+    return or.length ? or.map((x) => `${x.op}${f(x.value)}`).join(" 或 ") : "—";
+  }
+  if (r.ruleType === "streak") return `连续 ${f(c.n)} 期 ${f(c.op)}${f(c.value)}`;
+  if (r.ruleType === "flip") return "符号翻转";
+  if (r.ruleType === "cum_change") return `连续 ${f(c.n)} 期累计上行 > ${f(c.pct)}pct`;
+  if (r.ruleType === "decline") return `连续 ${f(c.n)} 期回落`;
+  return "—";
+}
+
+function WarnRuleTab() {
+  const [data, setData] = useState<WarnRuleData | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [editing, setEditing] = useState<WarnRuleRow | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [confirmDel, setConfirmDel] = useState<WarnRuleRow | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const load = () =>
+    apiGet<WarnRuleData>("/api/datamgmt/warnrules").then((r: ApiResponse<WarnRuleData>) => {
+      if (r.code === 0) { setData(r.data); setErr(null); } else setErr(r.message);
+    });
+  useEffect(() => { load(); }, []);
+
+  const toggle = async (r: WarnRuleRow) => {
+    // 启停即时生效（R-AD-17）：走编辑入口，仅翻转 enabled
+    const res = await apiPut("/api/datamgmt/warnrules", {
+      rule_code: r.ruleCode, indicator: r.indicator, rule_type: r.ruleType,
+      condition: r.condition, level: r.level, enabled: !r.enabled,
+    });
+    setToast(res.message);
+    load();
+  };
+
+  const doDelete = async (r: WarnRuleRow) => {
+    const res = await apiDelete("/api/datamgmt/warnrules", { rule_code: r.ruleCode });
+    setToast(res.message);
+    setConfirmDel(null);
+    load();
+  };
+
+  if (err) return <div className="card"><EmptyState title="规则加载失败" sub={err} /></div>;
+
+  const rules = data?.rules ?? [];
+  return (
+    <div id="dmTab-warn">
+      <div className="dl-bar">
+        <span className="grp">指标 / 细项只能从已接入数据项中选择（与数据项 Tab 同源），自由填写会被拒绝</span>
+        <button className="btn sm" onClick={() => setCreating(true)}>新增规则</button>
+        <span className="right">共 <b>{rules.length}</b> 条规则 · 启停即时生效</span>
+      </div>
+      <div className="card">
+        {rules.length === 0 ? (
+          <EmptyState title="暂无预警规则" sub="规则表未初始化或已被清空 · 初始应含 AL-01~08" />
+        ) : (
+          <div className="tscroll">
+            <table className="stacktable">
+              <thead>
+                <tr>
+                  <th>编号</th><th>指标 / 细项</th><th>规则类型</th><th>触发条件</th>
+                  <th>级别</th><th>启用</th><th style={{ textAlign: "right" }}>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rules.map((r) => {
+                  const ind = data?.indicators.find((x) => x.code.toUpperCase() === r.indicator.toUpperCase());
+                  return (
+                    <tr key={r.ruleCode}>
+                      <td data-l="编号" className="mono"><b>{r.ruleCode}</b></td>
+                      <td data-l="指标 / 细项">{ind ? `${ind.name}（${r.indicator}）` : r.indicator}</td>
+                      <td data-l="规则类型">{RULE_TYPE_TXT[r.ruleType] ?? r.ruleType}</td>
+                      <td data-l="触发条件" className="mono">{condSummary(r)}</td>
+                      <td data-l="级别">
+                        <span className={`tag ${r.level === "warn" ? "bad" : r.level === "ref" ? "ok" : "gray"}`}>
+                          {RULE_LEVEL_TXT[r.level] ?? r.level}
+                        </span>
+                      </td>
+                      <td data-l="启用">
+                        <button className="btn ghost sm" onClick={() => toggle(r)}>
+                          {r.enabled ? "已启用" : "已停用"}
+                        </button>
+                      </td>
+                      <td data-l="操作" style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                        <button className="btn ghost sm" onClick={() => setEditing(r)}>编辑</button>{" "}
+                        <button className="btn ghost sm" onClick={() => setConfirmDel(r)}>删除</button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {(creating || editing) && (
+        <RuleForm
+          initial={editing}
+          indicators={data?.indicators ?? []}
+          onClose={() => { setCreating(false); setEditing(null); }}
+          onSaved={() => { setCreating(false); setEditing(null); setToast("已保存"); load(); }}
+        />
+      )}
+
+      {confirmDel && (
+        <div className="card" style={{ position: "fixed", inset: "30% 34%", zIndex: 50 }}>
+          <h3>删除预警规则</h3>
+          <p>
+            确认删除 <b className="mono">{confirmDel.ruleCode}</b>
+            （{RULE_TYPE_TXT[confirmDel.ruleType] ?? confirmDel.ruleType}）？删除后该编号不再命中，
+            历史命中日志保留。不可恢复。
+          </p>
+          <div className="flex gap-2 justify-end mt-3">
+            <button className="btn ghost" onClick={() => setConfirmDel(null)}>取消</button>
+            <button className="btn" style={{ background: "var(--red)" }} onClick={() => doDelete(confirmDel)}>
+              确认删除
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Condition =
+  | { kind: "threshold"; or: { op: string; value: number }[] }
+  | { kind: "streak"; op: string; value: number; n: number }
+  | { kind: "flip" }
+  | { kind: "cum_change"; n: number; pct: number }
+  | { kind: "decline"; n: number };
+
+function defaultCondition(t: string): Condition {
+  if (t === "threshold") return { kind: "threshold", or: [{ op: ">", value: 0 }] };
+  if (t === "streak") return { kind: "streak", op: ">=", value: 0, n: 3 };
+  if (t === "flip") return { kind: "flip" };
+  if (t === "cum_change") return { kind: "cum_change", n: 3, pct: 1 };
+  return { kind: "decline", n: 2 };
+}
+
+function RuleForm({ initial, indicators, onClose, onSaved }: {
+  initial: WarnRuleRow | null;
+  indicators: { code: string; name: string }[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [form, setForm] = useState({
+    indicator: initial?.indicator ?? "",
+    rule_type: initial?.ruleType ?? "threshold",
+    level: initial?.level ?? "warn",
+    enabled: initial?.enabled ?? true,
+  });
+  const [cond, setCond] = useState<Condition>(() => {
+    const c = (initial?.condition ?? {}) as Record<string, unknown>;
+    const t = initial?.ruleType ?? "threshold";
+    if (t === "threshold")
+      return { kind: "threshold", or: Array.isArray(c.or) && c.or.length ? c.or as { op: string; value: number }[] : [{ op: ">", value: 0 }] };
+    if (t === "streak")
+      return { kind: "streak", op: String(c.op ?? ">="), value: Number(c.value ?? 0), n: Number(c.n ?? 3) };
+    if (t === "cum_change") return { kind: "cum_change", n: Number(c.n ?? 3), pct: Number(c.pct ?? 1) };
+    if (t === "decline") return { kind: "decline", n: Number(c.n ?? 2) };
+    return { kind: "flip" };
+  });
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const buildCondition = (): Record<string, unknown> | null => {
+    if (cond.kind === "flip") return {};
+    if (cond.kind === "threshold") return { or: cond.or };
+    return { ...cond, kind: undefined } as Record<string, unknown>;
+  };
+
+  const save = async () => {
+    const condition = buildCondition();
+    // N-AD02-02：触发条件为空 → 前端先拒绝（后端仍强校验）
+    if (cond.kind !== "flip" && Object.values({ ...condition, or: undefined }).every((v) => v === undefined || v === null || v === "")) {
+      setMsg("触发条件不能为空");
+      return;
+    }
+    const payload = { ...form, condition };
+    const res = initial
+      ? await apiPut<{ ruleCode?: string }>("/api/datamgmt/warnrules", { rule_code: initial.ruleCode, ...payload })
+      : await apiPost<{ ruleCode?: string }>("/api/datamgmt/warnrules", payload);
+    if (res.code === 0) onSaved();
+    else setMsg(res.message);
+  };
+
+  const opts = (xs: string[]) => xs.map((x) => <option key={x} value={x}>{x}</option>);
+  const numInput = (label: string, v: number, set: (n: number) => void) => (
+    <label>{label} <input style={{ width: 90 }} type="number" value={v}
+      onChange={(e) => set(Number(e.target.value))} /></label>
+  );
+
+  return (
+    <div className="card" style={{ position: "fixed", inset: "12% 28%", zIndex: 50, overflow: "auto" }}>
+      <h3>{initial ? `编辑预警规则 · ${initial.ruleCode}` : "新增预警规则"}</h3>
+      {initial && <p className="foot-note">编号不可修改：{initial.ruleCode}</p>}
+      <div className="grid gap-2 text-[13px]">
+        <label>指标 / 细项 *（只能从已接入数据项选择）
+          <select className="w-full" value={form.indicator}
+            onChange={(e) => setForm({ ...form, indicator: e.target.value })}>
+            <option value="">— 请选择（必填）—</option>
+            {indicators.map((i) => <option key={i.code} value={i.code}>{i.name}（{i.code}）</option>)}
+            {/* 历史规则保留原指标引用：字典中已移除的指标仍可回显 */}
+            {initial && !indicators.some((i) => i.code.toUpperCase() === initial.indicator.toUpperCase()) && (
+              <option value={initial.indicator}>{initial.indicator}（原指标，已不在字典）</option>
+            )}
+          </select></label>
+        <label>规则类型 *
+          <select className="w-full" value={form.rule_type}
+            onChange={(e) => { const t = e.target.value; setForm({ ...form, rule_type: t }); setCond(defaultCondition(t)); }}>
+            {opts(Object.keys(RULE_TYPE_TXT))}</select></label>
+        {/* 触发条件（按类型结构化编辑） */}
+        {cond.kind === "threshold" && (
+          <div className="grid gap-1">
+            <span>阈值子条件（任一命中即触发）</span>
+            {cond.or.map((cl, k) => (
+              <div key={k} className="flex gap-2 items-center">
+                <select value={cl.op} onChange={(e) => {
+                  const or = [...cond.or]; or[k] = { ...cl, op: e.target.value }; setCond({ ...cond, or });
+                }}>{opts(["<", ">", "<=", ">="])}</select>
+                <input style={{ width: 110 }} type="number" value={cl.value} onChange={(e) => {
+                  const or = [...cond.or]; or[k] = { ...cl, value: Number(e.target.value) }; setCond({ ...cond, or });
+                }} />
+                {cond.or.length > 1 && (
+                  <button className="btn ghost sm" onClick={() => setCond({ ...cond, or: cond.or.filter((_, i) => i !== k) })}>移除</button>
+                )}
+              </div>
+            ))}
+            <div><button className="btn ghost sm" onClick={() => setCond({ ...cond, or: [...cond.or, { op: "<", value: 0 }] })}>+ 加一条「或」条件</button></div>
+          </div>
+        )}
+        {cond.kind === "streak" && (
+          <div className="flex gap-2 items-center">
+            <select value={cond.op} onChange={(e) => setCond({ ...cond, op: e.target.value })}>{opts(["<", ">", "<=", ">="])}</select>
+            {numInput("值", cond.value, (v) => setCond({ ...cond, value: v }))}
+            {numInput("连续期数", cond.n, (n) => setCond({ ...cond, n }))}
+          </div>
+        )}
+        {cond.kind === "flip" && <p className="foot-note">符号翻转：最近两期由负转正 / 由正转负，无需参数</p>}
+        {cond.kind === "cum_change" && (
+          <div className="flex gap-2 items-center">
+            {numInput("连续期数", cond.n, (n) => setCond({ ...cond, n }))}
+            {numInput("累计上行幅度 pct", cond.pct, (pct) => setCond({ ...cond, pct }))}
+          </div>
+        )}
+        {cond.kind === "decline" && (
+          <div className="flex gap-2 items-center">
+            {numInput("连续回落期数", cond.n, (n) => setCond({ ...cond, n }))}
+          </div>
+        )}
+        <label>级别 *
+          <select className="w-full" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}>
+            {Object.entries(RULE_LEVEL_TXT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select></label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
+          启用（启停即时生效）
+        </label>
       </div>
       {msg && <p className="foot-note" style={{ color: "var(--red)" }}>{msg}</p>}
       <div className="flex gap-2 justify-end mt-3">

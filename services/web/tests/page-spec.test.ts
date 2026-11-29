@@ -126,10 +126,11 @@ describe("P2 #monitor 符合性（AD-02）", () => {
 describe("P3 #datamgmt 符合性（AD-02 / DL-07 / DL-08）", () => {
   const src = () => readFileSync(join(ROOT, "src/app/admin/datamgmt/page.tsx"), "utf-8");
 
-  it("DM-1 两 Tab：数据项 / 定时任务", async () => {
+  it("DM-1 三 Tab：数据项 / 定时任务 / 预警规则（AD-02）", async () => {
     const html = await page("/admin/datamgmt");
     expect(html).toContain("数据项");
     expect(html).toContain("定时任务");
+    expect(html).toContain("预警规则");
   });
 
   it("DL-07 分支 A：被引用拒绝弹窗仅「我知道了」，无确认删除入口", () => {
@@ -323,7 +324,7 @@ describe("design-baseline 断点与窄屏形态", () => {
 describe("API 契约信封", () => {
   const endpoints = [
     "/api/overview", "/api/monitor", "/api/macro", "/api/advice",
-    "/api/datamgmt/items", "/api/datamgmt/jobs",
+    "/api/datamgmt/items", "/api/datamgmt/jobs", "/api/datamgmt/warnrules",
   ];
 
   it.each(endpoints)("GET %s 返回 {code,message,data} 结构（空库 code=0 空态降级）", async (ep) => {

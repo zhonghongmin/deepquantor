@@ -23,9 +23,10 @@ const { state, client } = vi.hoisted(() => {
     },
     release: () => {},
   };
-  // fake pool.query 路由：按 SQL 关键字返回各测试注入的行
+  // fake pool.query 路由：按 SQL 关键字返回各测试注入的行；
+  // 返回 { rowCount } 时模拟非查询语句（AD-02 INSERT/UPDATE/DELETE）
   const state = {
-    handler: null as null | ((sql: string, params?: unknown[]) => Row[]),
+    handler: null as null | ((sql: string, params?: unknown[]) => Row[] | { rowCount: number }),
     error: null as null | string,
   };
   return { state, client };
@@ -35,7 +36,9 @@ vi.mock("pg", () => ({
   Pool: class FakePool {
     async query(sql: string, params?: unknown[]) {
       if (state.error) throw new Error(state.error);
-      return { rows: state.handler ? state.handler(sql, params) : [] };
+      const res = state.handler ? state.handler(sql, params) : [];
+      if (Array.isArray(res)) return { rows: res, rowCount: res.length };
+      return { rows: [], rowCount: res.rowCount };
     }
     async connect() {
       return client;
@@ -49,6 +52,7 @@ let monitor: typeof import("../../src/services/monitor");
 let macro: typeof import("../../src/services/macro");
 let advice: typeof import("../../src/services/advice");
 let datamgmt: typeof import("../../src/services/datamgmt");
+let warnrule: typeof import("../../src/services/warnrule");
 
 beforeAll(async () => {
   vi.stubEnv("DATABASE_URL", "postgres://fake");
@@ -58,6 +62,7 @@ beforeAll(async () => {
   macro = await import("../../src/services/macro");
   advice = await import("../../src/services/advice");
   datamgmt = await import("../../src/services/datamgmt");
+  warnrule = await import("../../src/services/warnrule");
 });
 
 beforeEach(() => {
@@ -291,5 +296,97 @@ describe("advice.ts", () => {
     expect(d.signal?.assetAlloc).toBeNull();
     expect(d.signal?.styleTilt).toBeNull();
     expect(d.signal?.sayings).toEqual([]);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────
+// warnrule.ts（AD-02 / R-AD-17：数据项字典同源 + 必填校验 + 零写回）
+// ─────────────────────────────────────────────────────────────
+describe("warnrule.ts", () => {
+  it("getWarnRules：规则映射 + 指标下拉与数据项字典同源（A-AD02-04）", async () => {
+    state.handler = (sql) => {
+      if (/macro_warn_rule/.test(sql)) {
+        return [{
+          rule_code: "AL-01", indicator: "CPI", rule_type: "threshold",
+          condition_json: JSON.stringify({ or: [{ op: ">", value: 1.2 }] }),
+          level: "warn", enabled: true,
+        }];
+      }
+      return [{ id: "cpi", name: "CPI 同比" }];
+    };
+    const d = await warnrule.getWarnRules();
+    expect(d.available).toBe(true);
+    expect(d.rules[0]).toMatchObject({ ruleCode: "AL-01", ruleType: "threshold", enabled: true });
+    expect(d.rules[0].condition).toEqual({ or: [{ op: ">", value: 1.2 }] });
+    expect(d.indicators).toEqual([{ code: "cpi", name: "CPI 同比" }]);
+  });
+
+  it("createRule：编号 = 最大编号 + 1（A-AD02-02）", async () => {
+    state.handler = (sql) => {
+      if (/SELECT rule_code FROM signal.macro_warn_rule/.test(sql)) {
+        return [{ rule_code: "AL-01" }, { rule_code: "AL-08" }];
+      }
+      if (/task.data_item/.test(sql)) return [{ id: "ppi" }];
+      return { rowCount: 1 }; // INSERT
+    };
+    const r = await warnrule.createRule({
+      indicator: "PPI", rule_type: "threshold", condition: { or: [{ op: ">", value: 2 }] },
+      level: "ref", enabled: true,
+    });
+    expect(r.ok).toBe(true);
+    expect(r.ruleCode).toBe("AL-09");
+  });
+
+  it("N-AD02-01：自由填写指标 → 拒绝（不在数据项字典）", async () => {
+    state.handler = (sql) => {
+      if (/SELECT rule_code FROM signal.macro_warn_rule/.test(sql)) return [];
+      if (/task.data_item/.test(sql)) return [{ id: "cpi" }];
+      return { rowCount: 0 };
+    };
+    const r = await warnrule.createRule({
+      indicator: "MADE_UP", rule_type: "threshold", condition: { or: [{ op: ">", value: 1 }] },
+      level: "warn", enabled: true,
+    });
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain("禁止自由填写");
+  });
+
+  it("N-AD02-02：触发条件为空 → 拒绝且规则数不变（无 INSERT 发生）", async () => {
+    state.handler = () => [];
+    const r = await warnrule.createRule({
+      indicator: "CPI", rule_type: "threshold", condition: {}, level: "warn", enabled: true,
+    });
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain("阈值子条件"); // 触发条件为空被拒（文案按规则类型）
+  });
+
+  it("validateCondition：五类规则结构校验", () => {
+    expect(warnrule.validateCondition("flip", {})).toBeNull();
+    expect(warnrule.validateCondition("threshold", { or: [{ op: ">", value: 1 }] })).toBeNull();
+    expect(warnrule.validateCondition("threshold", { or: [] })).toContain("阈值");
+    expect(warnrule.validateCondition("streak", { op: ">=", value: 50, n: 3 })).toBeNull();
+    expect(warnrule.validateCondition("streak", { op: ">=", value: 50 })).toContain("期数");
+    expect(warnrule.validateCondition("cum_change", { n: 3, pct: 1 })).toBeNull();
+    expect(warnrule.validateCondition("decline", { n: 2 })).toBeNull();
+    expect(warnrule.validateCondition("unknown", {})).toContain("未知");
+  });
+
+  it("deleteRule / updateRule：零写回（仅触碰 macro_warn_rule 与字典表，D-25）", async () => {
+    const seen: string[] = [];
+    state.handler = (sql) => {
+      seen.push(sql);
+      if (/task.data_item/.test(sql)) return [{ id: "cpi" }];
+      return { rowCount: 1 };
+    };
+    const u = await warnrule.updateRule({
+      rule_code: "AL-01", indicator: "CPI", rule_type: "threshold",
+      condition: { or: [{ op: ">", value: 1.3 }] }, level: "warn", enabled: false,
+    });
+    const d = await warnrule.deleteRule("AL-09");
+    expect(u.ok).toBe(true);
+    expect(d.ok).toBe(true);
+    // 零写回断言：所有 SQL 只涉及规则表 / 字典表，不出现信号表（N-AD02-03 同源纪律）
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((s) => /macro_warn_rule|task\.data_item/.test(s))).toBe(true);
   });
 });
