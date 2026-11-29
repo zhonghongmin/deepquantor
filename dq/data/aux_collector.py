@@ -275,28 +275,34 @@ def nbs_cpi_series(months):
 
 
 # ---------------------------------------------------------------- 统计局
+def stats_page(page: int):
+    """抓《数据发布》栏目单页（page=0 为首页，1 起为 index_N.html），
+    返回 [(标题, 绝对URL)]；抓取失败 / 无条目返回 []。"""
+    url = STATS_INDEX + ("index.html" if page == 0 else f"index_{page}.html")
+    try:
+        sp = soup(url)
+    except RuntimeError:
+        return []
+    out = []
+    for a in sp.find_all("a", href=True):
+        href = a["href"]
+        if not re.search(r"t\d{8}_\d+\.html", href):
+            continue
+        title = " ".join(a.get_text(" ", strip=True).split())
+        if not title:
+            continue
+        out.append((title, urllib.parse.urljoin(url, href)))
+    return out
+
+
 def stats_crawl(max_pages=8):
-    """翻页抓取《数据发布》栏目，返回 [(标题, 绝对URL)]"""
+    """翻页抓取《数据发布》栏目，返回 [(标题, 绝对URL)]（单页失败即停）。"""
     found = []
     for i in range(max_pages):
-        url = STATS_INDEX + ("index.html" if i == 0 else f"index_{i}.html")
-        try:
-            sp = soup(url)
-        except RuntimeError:
+        items = stats_page(i)
+        if not items:
             break
-        n = 0
-        for a in sp.find_all("a", href=True):
-            href = a["href"]
-            if not re.search(r"t\d{8}_\d+\.html", href):
-                continue
-            title = " ".join(a.get_text(" ", strip=True).split())
-            if not title:
-                continue
-            full = urllib.parse.urljoin(url, href)
-            found.append((title, full))
-            n += 1
-        if n == 0:
-            break
+        found.extend(items)
     # 去重保序
     seen, uniq = set(), []
     for t, u in found:

@@ -185,7 +185,7 @@ def macro_valid(ctx: JobContext) -> JobResult:
     conn = services["conn"]
     table = services.get("macro_indicator_table", "market.macro_indicator")
     key_cols = ("indicator_code", "freq", "period")
-    months = int(services.get("valid_months", 8))  # 8 取 6 期有效窗口
+    months = int(services.get("valid_months", 120))  # 默认近 10 年（120 期）
 
     # ---- 取数：在线优先，失败降级 seed ----
     data, provenance = None, ""
@@ -196,7 +196,7 @@ def macro_valid(ctx: JobContext) -> JobResult:
         print(f"[macro-valid] 在线采集失败降级 seed JSON：{type(exc).__name__}: {exc}")
     if data is None:
         data = load_seed()
-        provenance = "seed JSON（dq/data/seeds/macro_valid.json，2026-11-29 实采）"
+        provenance = "seed JSON（dq/data/seeds/macro_valid.json，2026-11-30 近 10 年实采）"
 
     # ---- 值域体检：越界 → 拒写全部 ----
     violations = audit_range(data)

@@ -45,7 +45,7 @@ SEED_JSON = os.path.join(os.path.dirname(__file__), "seeds", "macro_valid.json")
 
 
 def load_seed() -> dict[str, dict[str, float]]:
-    """读取随仓库分发的实采 seed（近 6 期，2026-11-29 NBS+金十）。"""
+    """读取随仓库分发的实采 seed（近 10 年实采，2026-11-30 NBS+金十）。"""
     with open(SEED_JSON, encoding="utf-8") as f:
         return json.load(f)
 
@@ -61,10 +61,10 @@ def audit_range(data: dict[str, dict[str, float]]) -> list[str]:
     return bad
 
 
-def data_to_rows(data: dict[str, dict[str, float]], months: int = 7) -> list[dict]:
+def data_to_rows(data: dict[str, dict[str, float]], months: int = 120) -> list[dict]:
     """采集帧 → macro_indicator 行（仅 VALID_CODE_META 内的码；缺失月跳过）。
 
-    months：每码保留最近 N 个数据期（升序截取），web 仅展示近 6 期。
+    months：每码保留最近 N 个数据期（升序截取），默认 120（近 10 年）。
     """
     rows: list[dict] = []
     for key, series in data.items():

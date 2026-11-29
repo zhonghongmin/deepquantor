@@ -10,11 +10,12 @@ import { getPool, probe } from "./db";
 export interface DimSeries {
   key: string;
   values: { p: string; v: number }[];
-  /** 细项序列：真实落库 6 期升序；空数组 = 无真实数据源（前端待采数空态，不造数）。 */
+  /** 细项序列：真实落库近 6 期升序；空数组 = 无真实数据源（前端待采数空态，不造数）。 */
   subs: { name: string; values: number[]; unit: string; dec: number }[];
 }
 
-/** ① 验证层关键数据（6 项，PRD §5.9.3 P10 表）：缺数 → 空数组（前端「待发布」空态）。 */
+/** ① 验证层关键数据（6 项，PRD §5.9.3 P10 表）：缺数 → 空数组（前端「待发布」空态）。
+ *  mainValues 主走势最长近 10 年（120 期）；subs 细项数值表保留近 6 期。 */
 export interface ValidItem {
   key: string;
   name: string;
@@ -75,7 +76,12 @@ function lastN(map: Map<string, number>, n: number): { p: string; v: number }[] 
     .map(([p, v]) => ({ p, v }));
 }
 
-const f6 = (map: Map<string, number>): number[] => lastN(map, 6).map((x) => x.v);
+/** 核心维度卡走势窗口（月频近 6 期）。 */
+const CORE_N = 6;
+/** 验证层卡走势窗口（月频近 10 年，120 期；真实可得多少期展示多少期）。 */
+const VALID_N = 120;
+
+const f6 = (map: Map<string, number>): number[] => lastN(map, CORE_N).map((x) => x.v);
 
 export async function getMacro(): Promise<MacroData> {
   const p = await probe();
@@ -130,15 +136,15 @@ export async function getMacro(): Promise<MacroData> {
 
   // ---- ① 核心维度卡（4 张，PRD P10 主/辅指标表）----
   const gapVals = (() => {
-    const m1 = lastN(seq.get("M1") ?? new Map(), 6);
-    const m2m = new Map(lastN(seq.get("M2") ?? new Map(), 6).map((x) => [x.p, x.v]));
+    const m1 = lastN(seq.get("M1") ?? new Map(), CORE_N);
+    const m2m = new Map(lastN(seq.get("M2") ?? new Map(), CORE_N).map((x) => [x.p, x.v]));
     // M1−M2：同月对齐逐期真实相减（期数不齐取交集，不补算）
     return m1.filter((x) => m2m.has(x.p)).map((x) => +(x.v - m2m.get(x.p)!).toFixed(1));
   })();
 
   const series: DimSeries[] = [
     {
-      key: "growth", values: lastN(seq.get("PMI") ?? new Map(), 6),
+      key: "growth", values: lastN(seq.get("PMI") ?? new Map(), CORE_N),
       subs: [
         { name: "新订单", values: f6(seq.get("PMI_ORDER") ?? new Map()), unit: "", dec: 1 },
         { name: "生产", values: f6(seq.get("PMI_PROD") ?? new Map()), unit: "", dec: 1 },
@@ -147,7 +153,7 @@ export async function getMacro(): Promise<MacroData> {
       ],
     },
     {
-      key: "inflation", values: lastN(seq.get("CPI") ?? new Map(), 6),
+      key: "inflation", values: lastN(seq.get("CPI") ?? new Map(), CORE_N),
       subs: [
         { name: "核心 CPI", values: f6(seq.get("CPI_CORE") ?? new Map()), unit: "%", dec: 1 },
         { name: "食品烟酒", values: f6(seq.get("CPI_FOOD") ?? new Map()), unit: "%", dec: 1 },
@@ -155,14 +161,14 @@ export async function getMacro(): Promise<MacroData> {
       ],
     },
     {
-      key: "money", values: lastN(seq.get("M2") ?? new Map(), 6),
+      key: "money", values: lastN(seq.get("M2") ?? new Map(), CORE_N),
       subs: [
         { name: "M1 同比", values: f6(seq.get("M1") ?? new Map()), unit: "%", dec: 1 },
         { name: "M1−M2", values: gapVals, unit: "pct", dec: 1 },
       ],
     },
     {
-      key: "credit", values: lastN(seq.get("TSF_STOCK") ?? new Map(), 6),
+      key: "credit", values: lastN(seq.get("TSF_STOCK") ?? new Map(), CORE_N),
       subs: [
         { name: "居民同比", values: f6(seq.get("CRED_HH_YOY") ?? new Map()), unit: "%", dec: 1 },
         { name: "企业同比", values: f6(seq.get("CRED_ENT_YOY") ?? new Map()), unit: "%", dec: 1 },
@@ -171,8 +177,9 @@ export async function getMacro(): Promise<MacroData> {
     },
   ];
 
-  // ---- ① 验证层关键数据（6 项；G4 缺口期查询为空集 → 前端「待发布」，不造数）----
-  const v = (code: string) => lastN(seq.get(code) ?? new Map(), 6);
+  // ---- ① 验证层关键数据（6 项；主走势最长近 10 年（120 期），细项数值表保留近 6 期；
+  //      缺口期查询为空集 → 前端「待发布」，不造数）----
+  const v = (code: string) => lastN(seq.get(code) ?? new Map(), VALID_N);
   const s6 = (code: string) => f6(seq.get(code) ?? new Map());
   const valid: ValidItem[] = [
     {

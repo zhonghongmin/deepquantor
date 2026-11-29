@@ -10,7 +10,8 @@ import type { DimSeries, MacroData, ValidItem } from "@/services/macro";
  *  + ① 数据支撑 + ② 指标监控预警命中日志，自上而下单列。
  *  ①当前结论（周期/配置）、④预测信号、⑤周期回溯整体删除，不留占位。
  *  只读展示副本：不写 macro_signal、不触发 confidence_delta、不触发调仓（D-19）；
- *  走势 6 期真实落库，缺期断开，不补零/不填前值/不外推；方向仅箭头，无变化量文案。 */
+ *  走势：核心卡近 6 期、验证层卡最长近 10 年，真实落库，缺期断开，不补零/不填前值/不外推；
+ *  方向仅箭头，无变化量文案。 */
 
 const DIM_META: Record<
   string,
@@ -38,7 +39,8 @@ const VALID_META: { key: string; name: string; source: string; lag: string }[] =
   { key: "trade", name: "进出口（美元）", source: "macro_china_trade_*", lag: "次月 7 日" },
 ];
 
-/** 真实 6 期折线（渐变面积 + 折线 + 逐期标注 + 端点；缺期由服务层断开，不补点）。 */
+/** 真实序列折线（渐变面积 + 折线 + 端点；缺期由服务层断开，不补点）。
+ *  稀疏（≤10 期）逐期标注；密集（验证层近 10 年）只标注最大/最小值，避免重叠。 */
 function Spark({ vals, color, dec, unit }: { vals: number[]; color: string; dec: number; unit: string }) {
   if (vals.length < 2) return null;
   const W = 300, H = 56, padT = 17, padB = 8, padLR = 9;
@@ -49,6 +51,19 @@ function Spark({ vals, color, dec, unit }: { vals: number[]; color: string; dec:
   const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
   const area = `${line} L${pts[pts.length - 1][0].toFixed(1)} ${H} L${pts[0][0].toFixed(1)} ${H} Z`;
   const gid = `sg-${color.replace("#", "")}`;
+  // 标注点：稀疏全标（除末值，末值在 spk-now 展示）；密集只标最大/最小两处
+  const markIdx = vals.length <= 10
+    ? vals.map((_, i) => i).filter((i) => i !== vals.length - 1)
+    : vals.reduce<{ im: number; ix: number }>(
+        (acc, v, i) => ({
+          im: v < vals[acc.im] ? i : acc.im,
+          ix: v > vals[acc.ix] ? i : acc.ix,
+        }),
+        { im: 0, ix: 0 },
+      );
+  const marks: number[] = Array.isArray(markIdx)
+    ? markIdx
+    : ([markIdx.im, markIdx.ix] as number[]).filter((i, k, a) => a.indexOf(i) === k && vals[i] !== vals[vals.length - 1]);
   return (
     <svg className="spk" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
       <defs>
@@ -60,8 +75,9 @@ function Spark({ vals, color, dec, unit }: { vals: number[]; color: string; dec:
       <path d={area} fill={`url(#${gid})`} />
       <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
         vectorEffect="non-scaling-stroke" />
-      {pts.slice(0, -1).map(([x, y], i) => (
-        <text key={i} x={x.toFixed(1)} y={(y - 5).toFixed(1)} textAnchor={i === 0 ? "start" : "middle"}
+      {marks.map((i) => (
+        <text key={i} x={pts[i][0].toFixed(1)} y={(pts[i][1] - 5).toFixed(1)}
+          textAnchor={i === 0 ? "start" : i === vals.length - 1 ? "end" : "middle"}
           fontSize="9" fontWeight="500" fill="#94a3b2">
           {vals[i].toFixed(dec)}{unit}
         </text>
@@ -77,6 +93,17 @@ function dirArrow(vals: number[]): { ch: string; cls: string } {
   if (vals.length < 2) return { ch: "→", cls: "flat" };
   const p = vals[vals.length - 2], c = vals[vals.length - 1];
   return c > p ? { ch: "↑", cls: "up" } : c < p ? { ch: "↓", cls: "dn" } : { ch: "→", cls: "flat" };
+}
+
+/** 密集序列均匀抽样刻度（含首尾，n 个；用于近 10 年走势的 x 轴标注）。 */
+function sampleTicks(arr: { p: string }[], n: number): { p: string }[] {
+  if (arr.length <= n) return arr;
+  const out = new Map<string, { p: string }>();
+  for (let k = 0; k < n; k++) {
+    const x = arr[Math.round((k * (arr.length - 1)) / (n - 1))];
+    out.set(x.p, x);
+  }
+  return [...out.values()];
 }
 
 /** 维度卡（核心 4 卡与验证层 6 项同款展开卡）：主指标折线 + 细项近 6 期。 */
@@ -115,7 +142,7 @@ function DimCard({ children, name, cls, icon, series, dec, unit, pendingSub, met
           </div>
           <Spark vals={vals} color={color} dec={dec ?? 1} unit={unit ?? ""} />
           <div className="spk-x">
-            {series!.values.map((x) => <span key={x.p}>{x.p.slice(5)}</span>)}
+            {sampleTicks(series!.values, 8).map((x) => <span key={x.p}>{x.p.slice(2, 7)}</span>)}
           </div>
           {children}
         </>
@@ -173,10 +200,10 @@ export default function MacroPage() {
         </span>
       </div>
 
-      {/* ① 数据支撑：4 张核心维度卡 + 验证层关键数据 6 项（月频 · 只读 · 近 6 期） */}
+      {/* ① 数据支撑：4 张核心维度卡（近 6 期）+ 验证层关键数据 6 项（近 10 年） */}
       <div className="sec-bar">
         <h3>① 数据支撑</h3>
-        <span className="sec-sub">月频 · 近 6 期 · 缺期断开（不补零 / 不填前值 / 不外推）</span>
+        <span className="sec-sub">月频 · 核心近 6 期 / 验证层近 10 年 · 缺期断开（不补零 / 不填前值 / 不外推）</span>
       </div>
       <div className="grid grid-cols-4 gap-4">
         {Object.keys(DIM_META).map((key) => {
