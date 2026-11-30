@@ -11,13 +11,13 @@ import type { DimSeries, MacroData, ValidItem } from "@/services/macro";
  *  ①当前结论（周期/配置）、④预测信号、⑤周期回溯整体删除，不留占位。
  *  只读展示副本：不写 macro_signal、不触发 confidence_delta、不触发调仓（D-19）；
  *  走势近 6 期真实落库，缺期断开，不补零/不填前值/不外推；
- *  方向仅箭头，无变化量文案；卡脚注仅公布时点（来源不展示）。 */
+ *  方向箭头随末值右侧（now-arrow），公布时点在标题行右侧，无来源脚注。 */
 
 const DIM_META: Record<
   string,
   { name: string; cls: string; color: string; icon: string; keyLabel: string; unit: string; lag: string }
 > = {
-  growth: { name: "经济 · 产出", cls: "econ", color: "#0ea5e9", icon: "经", keyLabel: "制造业 PMI", unit: "", lag: "次月 1 日" },
+  growth: { name: "增长", cls: "econ", color: "#0ea5e9", icon: "经", keyLabel: "制造业 PMI", unit: "", lag: "次月 1 日" },
   inflation: { name: "通胀", cls: "inf", color: "#f59e0b", icon: "胀", keyLabel: "CPI 同比", unit: "%", lag: "次月 9 日" },
   money: { name: "货币", cls: "mon", color: "#6366f1", icon: "币", keyLabel: "M2 同比", unit: "%", lag: "次月 11–13 日" },
   credit: { name: "信用", cls: "cred", color: "#10b981", icon: "信", keyLabel: "社融存量 同比", unit: "%", lag: "次月 10–15 日" },
@@ -106,8 +106,9 @@ function sampleTicks(arr: { p: string }[], n: number): { p: string }[] {
   return [...out.values()];
 }
 
-/** 维度卡（核心 4 卡与验证层 6 项同款展开卡）：主指标折线 + 细项近 6 期。 */
-function DimCard({ children, name, cls, icon, series, dec, unit, pendingSub, meta, color = "#0060c0" }: {
+/** 维度卡（核心 4 卡与验证层 6 项同款展开卡）：标题行右侧公布时点 +
+ *  主指标末值（右侧同色箭头）+ 细项近 6 期。 */
+function DimCard({ children, name, cls, icon, series, dec, unit, pendingSub, lag, color = "#0060c0" }: {
   children?: React.ReactNode;
   name: string;
   cls: string;
@@ -116,7 +117,7 @@ function DimCard({ children, name, cls, icon, series, dec, unit, pendingSub, met
   dec?: number;
   unit?: string;
   pendingSub?: string;
-  meta?: string;
+  lag?: string;
   color?: string;
 }) {
   const vals = series?.values.map((x) => x.v) ?? [];
@@ -128,7 +129,7 @@ function DimCard({ children, name, cls, icon, series, dec, unit, pendingSub, met
       <div className="dim-top">
         <span className={`dim-ic ${cls}`}>{icon}</span>
         <span className="dt-nm">{name}</span>
-        {hasLine && <i className={`dt-arrow ${arrow.cls}`}>{arrow.ch}</i>}
+        {lag && <span className="dt-lag">{lag}</span>}
       </div>
       {!hasLine ? (
         <EmptyState title={pendingSub ?? "待数据落库"} sub="月度序列待采集任务产出 · 展示保留" />
@@ -138,6 +139,7 @@ function DimCard({ children, name, cls, icon, series, dec, unit, pendingSub, met
             <span className="spk-lbl">{series!.values.length} 期{series!.values.length < 6 ? "（数据不足）" : ""}</span>
             <span className="spk-now">
               {last.toFixed(dec ?? 1)}<small>{unit ?? ""}</small>
+              <i className={`now-arrow ${arrow.cls}`}>{arrow.ch}</i>
             </span>
           </div>
           <Spark vals={vals} color={color} dec={dec ?? 1} unit={unit ?? ""} />
@@ -147,7 +149,6 @@ function DimCard({ children, name, cls, icon, series, dec, unit, pendingSub, met
           {children}
         </>
       )}
-      {meta && hasLine && <div className="foot-note">{meta}</div>}
     </div>
   );
 }
@@ -213,7 +214,7 @@ export default function MacroPage() {
           return (
             <DimCard key={key} name={meta.name} cls={meta.cls} icon={meta.icon} series={dim}
               dec={1} unit={meta.unit} color={meta.color} pendingSub={loaded ? "待数据落库" : "加载中"}
-              meta={`公布 ${meta.lag}`}>
+              lag={meta.lag}>
               {vals.length >= 2 && dim!.subs.length > 0 && (
                 <table className="dim-t">
                   <tbody>
@@ -257,7 +258,7 @@ export default function MacroPage() {
               series={{ key: meta.key, values: v?.mainValues ?? [], subs: [] }}
               dec={v?.dec ?? 1} unit={v?.unit ?? "%"}
               pendingSub="待发布"
-              meta={`公布 ${meta.lag}`}>
+              lag={meta.lag}>
               {(v?.mainValues ?? []).length >= 2 && (v?.subs ?? []).length > 0 && (
                 <table className="dim-t">
                   <tbody>

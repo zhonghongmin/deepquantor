@@ -228,7 +228,7 @@ describe("P10 #macro 符合性（AD-10 两区稿）", () => {
   it("A-AD13-01/03/05 结构：4 张核心维度卡 + 验证层 6 项；缺项「待发布」且不画折线", async () => {
     const html = await page("/admin/macro");
     const sec1 = slice(html, "① 数据支撑", "② 指标监控预警命中日志");
-    for (const dim of ["经济 · 产出", "通胀", "货币", "信用"]) {
+    for (const dim of ["增长", "通胀", "货币", "信用"]) {
       expect(sec1, `维度卡缺失：${dim}`).toContain(dim);
     }
     for (const nm of ["PPI 同比及细项", "工业企业利润", "固定资产投资", "社会消费品零售", "工业增加值", "进出口"]) {
@@ -245,7 +245,7 @@ describe("P10 #macro 符合性（AD-10 两区稿）", () => {
     expect(html, "不得出现「环比」").not.toContain("环比");
     expect(html, "不得出现变化量文案").not.toContain("期前");
     const s = readFileSync(join(ROOT, "src/app/admin/macro/page.tsx"), "utf-8");
-    expect((s.match(/dt-arrow/g) ?? []).length).toBeGreaterThan(0); // 方向以箭头呈现
+    expect((s.match(/now-arrow/g) ?? []).length).toBeGreaterThan(0); // 方向以箭头呈现（随末值右侧）
   });
 
   it("Spec §3 页面字段白名单：macro.ts / page.tsx 代码不含 regime / asset_alloc / equity_weight", () => {

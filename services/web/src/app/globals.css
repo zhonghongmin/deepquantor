@@ -340,6 +340,7 @@ select, input[type="text"] {
 .dim-ic.econ { background: #0ea5e9; } .dim-ic.inf { background: #f59e0b; }
 .dim-ic.mon { background: #6366f1; } .dim-ic.cred { background: #10b981; }
 .dim-top .dt-nm { font-size: 11.5px; color: var(--muted); flex: 1; }
+.dim-top .dt-lag { font-size: 10.5px; color: var(--muted); flex: 0 0 auto; opacity: .85; }
 .dt-arrow { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 9px; flex: 0 0 auto; }
 .dt-arrow.up { background: #e8f6ee; color: #0f9d58; }
 .dt-arrow.dn { background: #e8f1fb; color: #0060c0; }
