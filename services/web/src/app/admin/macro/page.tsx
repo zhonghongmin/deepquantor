@@ -10,17 +10,17 @@ import type { DimSeries, MacroData, ValidItem } from "@/services/macro";
  *  + ① 数据支撑 + ② 指标监控预警命中日志，自上而下单列。
  *  ①当前结论（周期/配置）、④预测信号、⑤周期回溯整体删除，不留占位。
  *  只读展示副本：不写 macro_signal、不触发 confidence_delta、不触发调仓（D-19）；
- *  走势：核心卡近 6 期、验证层卡最长近 10 年，真实落库，缺期断开，不补零/不填前值/不外推；
- *  方向仅箭头，无变化量文案。 */
+ *  走势近 6 期真实落库，缺期断开，不补零/不填前值/不外推；
+ *  方向仅箭头，无变化量文案；卡脚注仅公布时点（来源不展示）。 */
 
 const DIM_META: Record<
   string,
-  { name: string; cls: string; color: string; icon: string; keyLabel: string; unit: string }
+  { name: string; cls: string; color: string; icon: string; keyLabel: string; unit: string; lag: string }
 > = {
-  growth: { name: "经济 · 产出", cls: "econ", color: "#0ea5e9", icon: "经", keyLabel: "制造业 PMI", unit: "" },
-  inflation: { name: "通胀", cls: "inf", color: "#f59e0b", icon: "胀", keyLabel: "CPI 同比", unit: "%" },
-  money: { name: "货币", cls: "mon", color: "#6366f1", icon: "币", keyLabel: "M2 同比", unit: "%" },
-  credit: { name: "信用", cls: "cred", color: "#10b981", icon: "信", keyLabel: "社融存量 同比", unit: "%" },
+  growth: { name: "经济 · 产出", cls: "econ", color: "#0ea5e9", icon: "经", keyLabel: "制造业 PMI", unit: "", lag: "次月 1 日" },
+  inflation: { name: "通胀", cls: "inf", color: "#f59e0b", icon: "胀", keyLabel: "CPI 同比", unit: "%", lag: "次月 9 日" },
+  money: { name: "货币", cls: "mon", color: "#6366f1", icon: "币", keyLabel: "M2 同比", unit: "%", lag: "次月 11–13 日" },
+  credit: { name: "信用", cls: "cred", color: "#10b981", icon: "信", keyLabel: "社融存量 同比", unit: "%", lag: "次月 10–15 日" },
 };
 
 /** 验证层 6 项卡图标（复用维度色，数字编号）。 */
@@ -131,7 +131,7 @@ function DimCard({ children, name, cls, icon, series, dec, unit, pendingSub, met
         {hasLine && <i className={`dt-arrow ${arrow.cls}`}>{arrow.ch}</i>}
       </div>
       {!hasLine ? (
-        <EmptyState title={pendingSub ?? "待数据落库"} sub={meta ?? "月度序列待采集任务产出 · 展示保留"} />
+        <EmptyState title={pendingSub ?? "待数据落库"} sub="月度序列待采集任务产出 · 展示保留" />
       ) : (
         <>
           <div className="spk-row">
@@ -142,7 +142,7 @@ function DimCard({ children, name, cls, icon, series, dec, unit, pendingSub, met
           </div>
           <Spark vals={vals} color={color} dec={dec ?? 1} unit={unit ?? ""} />
           <div className="spk-x">
-            {sampleTicks(series!.values, 8).map((x) => <span key={x.p}>{x.p.slice(2, 7)}</span>)}
+            {sampleTicks(series!.values, 8).map((x) => <span key={x.p}>{x.p.slice(5)}</span>)}
           </div>
           {children}
         </>
@@ -200,10 +200,10 @@ export default function MacroPage() {
         </span>
       </div>
 
-      {/* ① 数据支撑：4 张核心维度卡（近 6 期）+ 验证层关键数据 6 项（近 10 年） */}
+      {/* ① 数据支撑：4 张核心维度卡 + 验证层关键数据 6 项（月频 · 只读 · 近 6 期；数据库保留 120 期供回测） */}
       <div className="sec-bar">
         <h3>① 数据支撑</h3>
-        <span className="sec-sub">月频 · 核心近 6 期 / 验证层近 10 年 · 缺期断开（不补零 / 不填前值 / 不外推）</span>
+        <span className="sec-sub">月频 · 近 6 期 · 缺期断开（不补零 / 不填前值 / 不外推）</span>
       </div>
       <div className="grid grid-cols-4 gap-4">
         {Object.keys(DIM_META).map((key) => {
@@ -212,7 +212,8 @@ export default function MacroPage() {
           const vals = dim?.values.map((x) => x.v) ?? [];
           return (
             <DimCard key={key} name={meta.name} cls={meta.cls} icon={meta.icon} series={dim}
-              dec={1} unit={meta.unit} color={meta.color} pendingSub={loaded ? "待数据落库" : "加载中"}>
+              dec={1} unit={meta.unit} color={meta.color} pendingSub={loaded ? "待数据落库" : "加载中"}
+              meta={`公布 ${meta.lag}`}>
               {vals.length >= 2 && dim!.subs.length > 0 && (
                 <table className="dim-t">
                   <tbody>
@@ -256,7 +257,7 @@ export default function MacroPage() {
               series={{ key: meta.key, values: v?.mainValues ?? [], subs: [] }}
               dec={v?.dec ?? 1} unit={v?.unit ?? "%"}
               pendingSub="待发布"
-              meta={`来源 ${meta.source} · 公布 ${meta.lag}`}>
+              meta={`公布 ${meta.lag}`}>
               {(v?.mainValues ?? []).length >= 2 && (v?.subs ?? []).length > 0 && (
                 <table className="dim-t">
                   <tbody>

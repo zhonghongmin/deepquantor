@@ -15,7 +15,7 @@ export interface DimSeries {
 }
 
 /** ① 验证层关键数据（6 项，PRD §5.9.3 P10 表）：缺数 → 空数组（前端「待发布」空态）。
- *  mainValues 主走势最长近 10 年（120 期）；subs 细项数值表保留近 6 期。 */
+ *  页面展示近 6 期；数据库保留 120 期（近 10 年）供后续回测。 */
 export interface ValidItem {
   key: string;
   name: string;
@@ -78,8 +78,7 @@ function lastN(map: Map<string, number>, n: number): { p: string; v: number }[] 
 
 /** 核心维度卡走势窗口（月频近 6 期）。 */
 const CORE_N = 6;
-/** 验证层卡走势窗口（月频近 10 年，120 期；真实可得多少期展示多少期）。 */
-const VALID_N = 120;
+/** 页面展示统一近 6 期；数据库验证层保留 120 期（近 10 年）供后续回测，展示层不拉全量。 */
 
 const f6 = (map: Map<string, number>): number[] => lastN(map, CORE_N).map((x) => x.v);
 
@@ -177,9 +176,9 @@ export async function getMacro(): Promise<MacroData> {
     },
   ];
 
-  // ---- ① 验证层关键数据（6 项；主走势最长近 10 年（120 期），细项数值表保留近 6 期；
-  //      缺口期查询为空集 → 前端「待发布」，不造数）----
-  const v = (code: string) => lastN(seq.get(code) ?? new Map(), VALID_N);
+  // ---- ① 验证层关键数据（6 项；页面展示近 6 期，与核心卡一致；
+  //      数据库保留 120 期供回测；缺口期查询为空集 → 前端「待发布」，不造数）----
+  const v = (code: string) => lastN(seq.get(code) ?? new Map(), CORE_N);
   const s6 = (code: string) => f6(seq.get(code) ?? new Map());
   const valid: ValidItem[] = [
     {
