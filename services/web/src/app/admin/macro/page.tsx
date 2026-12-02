@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiGet } from "@/lib/api";
+import { apiGet, apiPost } from "@/lib/api";
 import { EmptyState } from "@/components/EmptyState";
 import type { ApiResponse } from "@/lib/api";
 import type { DimSeries, MacroData, ValidItem } from "@/services/macro";
@@ -11,16 +11,17 @@ import type { DimSeries, MacroData, ValidItem } from "@/services/macro";
  *  ①当前结论（周期/配置）、④预测信号、⑤周期回溯整体删除，不留占位。
  *  只读展示副本：不写 macro_signal、不触发 confidence_delta、不触发调仓（D-19）；
  *  走势近 6 期真实落库，缺期断开，不补零/不填前值/不外推；
- *  方向箭头随末值右侧（now-arrow），公布时点在标题行右侧，无来源脚注。 */
+ *  方向只在主指标末值处以箭头呈现（now-arrow），标题行右侧为发布时点（dt-lag），
+ *  不设「上行 / 下行 / 走平」方向文案标签（展示口径 R-AD-18），无来源脚注。 */
 
 const DIM_META: Record<
   string,
-  { name: string; cls: string; color: string; icon: string; keyLabel: string; unit: string; lag: string }
+  { name: string; cls: string; color: string; icon: string; keyLabel: string; unit: string; lag: string; cal: string }
 > = {
-  growth: { name: "增长", cls: "econ", color: "#0ea5e9", icon: "经", keyLabel: "制造业 PMI", unit: "", lag: "次月 1 日" },
-  inflation: { name: "通胀", cls: "inf", color: "#f59e0b", icon: "胀", keyLabel: "CPI 同比", unit: "%", lag: "次月 9 日" },
-  money: { name: "货币", cls: "mon", color: "#6366f1", icon: "币", keyLabel: "M2 同比", unit: "%", lag: "次月 11–13 日" },
-  credit: { name: "信用", cls: "cred", color: "#10b981", icon: "信", keyLabel: "社融存量 同比", unit: "%", lag: "次月 10–15 日" },
+  growth: { name: "增长", cls: "econ", color: "#0ea5e9", icon: "经", keyLabel: "制造业 PMI", unit: "", lag: "次月 1 日", cal: "当月值" },
+  inflation: { name: "通胀", cls: "inf", color: "#f59e0b", icon: "胀", keyLabel: "CPI 同比", unit: "%", lag: "次月 9 日", cal: "当月同比" },
+  money: { name: "货币", cls: "mon", color: "#6366f1", icon: "币", keyLabel: "M2 同比", unit: "%", lag: "次月 11–13 日", cal: "当月同比" },
+  credit: { name: "信用", cls: "cred", color: "#10b981", icon: "信", keyLabel: "社融存量 同比", unit: "%", lag: "次月 10–15 日", cal: "当月同比" },
 };
 
 /** 验证层 6 项卡图标（复用维度色，数字编号）。 */
@@ -28,28 +29,61 @@ const VALID_CLS: Record<string, string> = {
   ppi: "inf", profit: "econ", fai: "econ", retail: "econ", indva: "econ", trade: "cred",
 };
 
+/** 同比口径徽标（需求文档 §5.9.3 口径表 2026-12-02）：官方有当月口径 → 「当月同比」；
+ *  官方仅发累计（固投 / 工业利润）→ 「累计同比」实心琥珀徽标（#f59e0b 底深色字），防当月/累计误读。 */
+const CAL_META: Record<string, string> = {
+  ppi: "当月同比", profit: "累计同比", fai: "累计同比",
+  retail: "当月同比", indva: "当月同比", trade: "当月同比",
+};
+
 /** 验证层 6 项静态骨架（PRD §5.9.3 P10 表）：SSR 无数据时也渲染卡片结构，
  *  数据由服务层填充；缺数 → 「待发布」空态，不造数。 */
 const VALID_META: { key: string; name: string; source: string; lag: string }[] = [
-  { key: "ppi", name: "PPI 同比及细项", source: "macro_china_ppi / NBS 分类指数", lag: "次月 9–10 日" },
-  { key: "profit", name: "工业企业利润", source: "macro_china_industrial_profit", lag: "次月 27 日" },
-  { key: "fai", name: "固定资产投资", source: "macro_china_fixed_asset_investment", lag: "次月 15–19 日" },
-  { key: "retail", name: "社会消费品零售", source: "macro_china_consumer_goods_retail", lag: "次月 15–19 日" },
-  { key: "indva", name: "工业增加值", source: "macro_china_industrial_production", lag: "次月 15–19 日" },
-  { key: "trade", name: "进出口（美元）", source: "macro_china_trade_*", lag: "次月 7 日" },
+  // source 仅留服务层口径说明（nbs_esdata / customs，2026-11-30 校正），卡片不展示
+  { key: "ppi", name: "PPI 同比及细项", source: "nbs_esdata「工业生产者出厂价格指数」", lag: "次月 9–10 日" },
+  { key: "profit", name: "工业企业利润", source: "nbs_esdata「工业企业主要经济指标」", lag: "次月 27 日" },
+  { key: "fai", name: "固定资产投资", source: "nbs_esdata「按行业分固定资产投资增速」", lag: "次月 15–19 日" },
+  { key: "retail", name: "社会消费品零售", source: "nbs_esdata「社会消费品零售总额 / 按消费类型分」", lag: "次月 15–19 日" },
+  { key: "indva", name: "工业增加值", source: "nbs_esdata「按三大门类分工业增加值增长速度」", lag: "次月 15–19 日" },
+  { key: "trade", name: "进出口（美元）", source: "nbs_esdata「货物进出口总额」；分国别/分商品 customs 兜底", lag: "次月 7 日" },
 ];
 
-/** 真实序列折线（渐变面积 + 折线 + 端点；缺期由服务层断开，不补点）。
- *  稀疏（≤10 期）逐期标注；密集（验证层近 10 年）只标注最大/最小值，避免重叠。 */
-function Spark({ vals, color, dec, unit }: { vals: number[]; color: string; dec: number; unit: string }) {
+/** 真实序列折线（渐变面积 + 折线 + 端点）：消费期次 p，相邻期不连续即分段断开，
+ *  段间不直连、不补点（N-AD13-02）。稀疏（≤10 期）逐期标注；密集只标最大/最小值。 */
+function Spark({ vals, periods, color, dec, unit }: {
+  vals: number[]; periods: string[]; color: string; dec: number; unit: string;
+}) {
   if (vals.length < 2) return null;
   const W = 300, H = 56, padT = 17, padB = 8, padLR = 9;
   const mn = Math.min(...vals), mx = Math.max(...vals), rng = mx - mn || 1;
   const X = (i: number) => padLR + (i * (W - padLR * 2)) / (vals.length - 1);
   const Y = (v: number) => H - padB - ((v - mn) / rng) * (H - padT - padB);
   const pts = vals.map((v, i) => [X(i), Y(v)] as const);
-  const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  const area = `${line} L${pts[pts.length - 1][0].toFixed(1)} ${H} L${pts[0][0].toFixed(1)} ${H} Z`;
+
+  // 相邻期次（YYYY-MM）相差恰好 1 个月才连；缺期处另起路径，不生成任何中间点。
+  const isAdjacent = (a: string, b: string): boolean => {
+    const [ay, am] = a.split("-").map(Number);
+    const [by, bm] = b.split("-").map(Number);
+    if (![ay, am, by, bm].every(Number.isFinite)) return false;
+    return by * 12 + bm === ay * 12 + am + 1;
+  };
+  // 连续段只由真实落库点构成；段与段之间不连线。
+  const segments: { from: number; to: number }[] = [];
+  let from = 0;
+  for (let i = 1; i < vals.length; i++) {
+    if (!isAdjacent(periods[i - 1] ?? "", periods[i] ?? "")) {
+      segments.push({ from, to: i - 1 });
+      from = i;
+    }
+  }
+  segments.push({ from, to: vals.length - 1 });
+  const paths = segments.map(({ from: s, to: e }) => {
+    const segLine = pts.slice(s, e + 1)
+      .map(([x, y], k) => `${k ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`)
+      .join(" ");
+    const segArea = `${segLine} L${pts[e][0].toFixed(1)} ${H} L${pts[s][0].toFixed(1)} ${H} Z`;
+    return { segLine, segArea };
+  });
   const gid = `sg-${color.replace("#", "")}`;
   // 标注点：稀疏全标（除末值，末值在 spk-now 展示）；密集只标最大/最小两处
   const markIdx = vals.length <= 10
@@ -72,9 +106,11 @@ function Spark({ vals, color, dec, unit }: { vals: number[]; color: string; dec:
           <stop offset="1" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path d={area} fill={`url(#${gid})`} />
-      <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
-        vectorEffect="non-scaling-stroke" />
+      {paths.map((p, i) => <path key={`a${i}`} d={p.segArea} fill={`url(#${gid})`} />)}
+      {paths.map((p, i) => (
+        <path key={`l${i}`} d={p.segLine} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
+          vectorEffect="non-scaling-stroke" />
+      ))}
       {marks.map((i) => (
         <text key={i} x={pts[i][0].toFixed(1)} y={(pts[i][1] - 5).toFixed(1)}
           textAnchor={i === 0 ? "start" : i === vals.length - 1 ? "end" : "middle"}
@@ -108,7 +144,7 @@ function sampleTicks(arr: { p: string }[], n: number): { p: string }[] {
 
 /** 维度卡（核心 4 卡与验证层 6 项同款展开卡）：标题行右侧公布时点 +
  *  主指标末值（右侧同色箭头）+ 细项近 6 期。 */
-function DimCard({ children, name, cls, icon, series, dec, unit, pendingSub, lag, color = "#0060c0" }: {
+function DimCard({ children, name, cls, icon, series, dec, unit, pendingSub, lag, asOf, color = "#0060c0", cal }: {
   children?: React.ReactNode;
   name: string;
   cls: string;
@@ -118,7 +154,10 @@ function DimCard({ children, name, cls, icon, series, dec, unit, pendingSub, lag
   unit?: string;
   pendingSub?: string;
   lag?: string;
+  asOf?: string | null;
   color?: string;
+  /** 同比口径徽标（§5.9.3 口径表 2026-12-02）：当月值 / 当月同比 / 累计同比（文案从简，官方仅发累计见口径表）。 */
+  cal?: string;
 }) {
   const vals = series?.values.map((x) => x.v) ?? [];
   const hasLine = vals.length >= 2;
@@ -129,20 +168,23 @@ function DimCard({ children, name, cls, icon, series, dec, unit, pendingSub, lag
       <div className="dim-top">
         <span className={`dim-ic ${cls}`}>{icon}</span>
         <span className="dt-nm">{name}</span>
+        {cal && <span className={`cal-badge${cal.startsWith("累计") ? " cum" : ""}`}>{cal}</span>}
         {lag && <span className="dt-lag">{lag}</span>}
       </div>
       {!hasLine ? (
-        <EmptyState title={pendingSub ?? "待数据落库"} sub="月度序列待采集任务产出 · 展示保留" />
+        <EmptyState title={pendingSub ?? "待数据落库"} sub={`数据时点 ${asOf ?? "—"} · 缺数不兜底，保留卡片`} />
       ) : (
         <>
           <div className="spk-row">
-            <span className="spk-lbl">{series!.values.length} 期{series!.values.length < 6 ? "（数据不足）" : ""}</span>
+            <span className="spk-lbl">
+              {series!.values.length} 期{series!.values.length < 6 ? "（数据不足）" : ""} · 截至 {asOf ?? "—"}
+            </span>
             <span className="spk-now">
               {last.toFixed(dec ?? 1)}<small>{unit ?? ""}</small>
               <i className={`now-arrow ${arrow.cls}`}>{arrow.ch}</i>
             </span>
           </div>
-          <Spark vals={vals} color={color} dec={dec ?? 1} unit={unit ?? ""} />
+          <Spark vals={vals} periods={series!.values.map((x) => x.p)} color={color} dec={dec ?? 1} unit={unit ?? ""} />
           <div className="spk-x">
             {sampleTicks(series!.values, 8).map((x) => <span key={x.p}>{x.p.slice(5)}</span>)}
           </div>
@@ -158,6 +200,8 @@ export default function MacroPage() {
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [updErr, setUpdErr] = useState<string | null>(null);
 
   const load = () =>
     apiGet<MacroData>("/api/macro").then((r: ApiResponse<MacroData>) => {
@@ -167,6 +211,24 @@ export default function MacroPage() {
       else setErr(r.message);
     });
   useEffect(() => { load(); }, []);
+
+  /** 页头「⟳ 更新数据」（效果图 #macro 917 行 macroUpdate）：触发采集三管线写库入口
+   *  （增量口径 R-AD-7 由 CLI 保证，非 ① ② 只读展示区行为，D-19 只约束展示区），
+   *  成功后重新拉 /api/macro 刷新页头与卡片；失败显示错误且可重试。 */
+  const runUpdate = async () => {
+    if (updating) return;
+    setUpdating(true);
+    setUpdErr(null);
+    try {
+      const r = await apiPost("/api/macro/update");
+      if (r.code === 0) await load();
+      else setUpdErr(r.message);
+    } catch (e) {
+      setUpdErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setUpdating(false);
+    }
+  };
 
   if (denied) {
     return (
@@ -199,6 +261,16 @@ export default function MacroPage() {
           {hasData ? "" : loaded ? "（暂无已落库数据）" : "（加载中）"}
           {" "}· 只读展示，不重算不写回
         </span>
+        <span className="ml-auto inline-flex items-center gap-2">
+          {updErr && (
+            <span className="sec-sub" style={{ color: "var(--red)" }}>
+              {updErr} <button className="btn ghost sm" onClick={runUpdate}>重试</button>
+            </span>
+          )}
+          <button className="btn sm" id="macroUpdate" disabled={updating} onClick={runUpdate}>
+            {updating ? "⟳ 采集中…" : "⟳ 更新数据"}
+          </button>
+        </span>
       </div>
 
       {/* ① 数据支撑：4 张核心维度卡 + 验证层关键数据 6 项（月频 · 只读 · 近 6 期；数据库保留 120 期供回测） */}
@@ -214,7 +286,7 @@ export default function MacroPage() {
           return (
             <DimCard key={key} name={meta.name} cls={meta.cls} icon={meta.icon} series={dim}
               dec={1} unit={meta.unit} color={meta.color} pendingSub={loaded ? "待数据落库" : "加载中"}
-              lag={meta.lag}>
+              lag={meta.lag} asOf={dim?.asOf ?? null} cal={meta.cal}>
               {vals.length >= 2 && dim!.subs.length > 0 && (
                 <table className="dim-t">
                   <tbody>
@@ -236,7 +308,7 @@ export default function MacroPage() {
                               )}
                             </div>
                           ) : (
-                            <span className="sub-pending">待采数落库</span>
+                            <span className="sub-pending">缺口 · 数据时点 —</span>
                           )}
                         </td>
                       </tr>
@@ -255,10 +327,10 @@ export default function MacroPage() {
           const v: ValidItem | undefined = (data?.valid ?? []).find((x) => x.key === meta.key);
           return (
             <DimCard key={meta.key} name={meta.name} cls={VALID_CLS[meta.key] ?? "econ"} icon={String(idx + 1)}
-              series={{ key: meta.key, values: v?.mainValues ?? [], subs: [] }}
+              series={{ key: meta.key, values: v?.mainValues ?? [], subs: [], asOf: v?.asOf ?? null }}
               dec={v?.dec ?? 1} unit={v?.unit ?? "%"}
-              pendingSub="待发布"
-              lag={meta.lag}>
+              pendingSub="缺口（数据时点 —）"
+              lag={meta.lag} asOf={v?.asOf ?? null} cal={CAL_META[meta.key]}>
               {(v?.mainValues ?? []).length >= 2 && (v?.subs ?? []).length > 0 && (
                 <table className="dim-t">
                   <tbody>
@@ -280,7 +352,7 @@ export default function MacroPage() {
                               )}
                             </div>
                           ) : (
-                            <span className="sub-pending">待发布</span>
+                            <span className="sub-pending">缺口 · 数据时点 —</span>
                           )}
                         </td>
                       </tr>
@@ -302,28 +374,21 @@ export default function MacroPage() {
         {(data?.hitLog ?? []).length === 0 ? (
           <EmptyState title="暂无命中记录" sub={loaded ? "预警命中引擎接入后展示 · 缺数不兜底 0 值" : "加载中"} />
         ) : (
-          <div className="tscroll">
-            <table className="stacktable">
-              <thead>
-                <tr><th>时间</th><th>规则编号</th><th>指标 / 细项</th><th>触发情况</th><th>级别</th></tr>
-              </thead>
-              <tbody>
-                {data!.hitLog.map((h, k) => {
-                  const lvTxt = { warn: "预警", info: "提示", ref: "参考" }[h.level] ?? h.level;
-                  return (
-                    <tr key={k} style={h.level === "warn" ? { background: "rgba(229,72,77,.08)" } : undefined}>
-                      <td data-l="时间" className="mono">{h.time}</td>
-                      <td data-l="规则编号" className="mono">{h.ruleCode}</td>
-                      <td data-l="指标 / 细项">{h.indicator}</td>
-                      <td data-l="触发情况">{h.detail}</td>
-                      <td data-l="级别">
-                        <span className={`tag ${h.level === "warn" ? "bad" : h.level === "ref" ? "ok" : "gray"}`}>{lvTxt}</span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          /* 效果图 #macro JS 2141–2153：.al-item.hit + .al-tag.{warn|info|ref}，warn 级高亮（琥珀色） */
+          <div className="alert-log">
+            {data!.hitLog.map((h, k) => {
+              const lvTxt = { warn: "预警", info: "提示", ref: "参考" }[h.level] ?? h.level;
+              const lvCls = h.level === "warn" ? "warn" : h.level === "ref" ? "ref" : "info";
+              return (
+                <div key={k} className={`al-item${h.level === "warn" ? " hit" : ""}`}>
+                  <span className="al-time">{h.time}</span>
+                  <span className="al-body">
+                    <span className="mono">{h.ruleCode}</span> · <b>{h.indicator}</b> {h.detail}
+                  </span>
+                  <span className={`al-tag ${lvCls}`}>{lvTxt}</span>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

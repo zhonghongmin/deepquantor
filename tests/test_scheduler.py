@@ -72,7 +72,8 @@ class TestCronGuard:
         rows = dict(tconn.execute(
             "SELECT job_key, cron_expr FROM task.job_def").fetchall())
         assert rows["macro-daily"] == "0 2 * * *"
-        assert rows["macro-monthly"] == "0 10 10-20 * *"
+        # 2026-12-02：10:00 落交易窗口被 CronGuard 拦截，改 04:00（jobs.yaml 注释）
+        assert rows["macro-monthly"] == "0 4 10-20 * *"
         assert rows["macro-indicators"] == "0 3 11-16 * *"
 
     def test_idempotent_rerun(self, tconn):

@@ -67,6 +67,23 @@ def macro_daily(ctx: JobContext) -> JobResult:
     return JobResult(0, f"macro-daily 增量起点 {start}，写入 {n} 行")
 
 
+def _sync_data_items_note(conn, dialect: str) -> str:
+    """采集落库后刷新 task.data_item 种子（AD-02 数据项 Tab）。
+
+    同步失败不阻塞采集主链路（NFR-03 风格），失败仅记 note；幂等 upsert，
+    已有行不改 name（§4.5 ⑥）。
+    """
+    if dialect != "postgres":
+        return ""
+    try:
+        from .data.data_item_sync import sync_data_items
+
+        s = sync_data_items(conn)
+        return f"；data_item 同步 {s['codes']} 码"
+    except Exception as e:  # noqa: BLE001 —— 同步失败仅记日志，不回滚采集落库
+        return f"；data_item 同步失败（不阻塞）：{e}"
+
+
 def macro_indicators(ctx: JobContext) -> JobResult:
     """月频宏观指标批量采集（DL-01）：近 N 月区间取数 → 幂等落库 market.macro_indicator。
 
@@ -100,7 +117,8 @@ def macro_indicators(ctx: JobContext) -> JobResult:
             dialect=services.get("dialect", "postgres"),
         )
     return JobResult(0, f"macro-indicators 落库 {n} 行 + TSF_STOCK 派生 {n_stock} 行"
-                        f"（区间 {start}~{ctx.window_date}）{note}")
+                        f"（区间 {start}~{ctx.window_date}）{note}"
+                        f"{_sync_data_items_note(conn, services.get('dialect', 'postgres'))}")
 
 
 def macro_aux(ctx: JobContext) -> JobResult:
@@ -165,15 +183,18 @@ def macro_aux(ctx: JobContext) -> JobResult:
     n = upsert_dataframe(conn, table, pd.DataFrame(rows), key_cols,
                          dialect=services.get("dialect", "postgres"))
     note = f"；软告警 {'；'.join(warns)}" if warns else ""
-    return JobResult(0, f"macro-aux 落库 {n} 行（9 个辅助码）[{provenance}]{note}")
+    return JobResult(0, f"macro-aux 落库 {n} 行（9 个辅助码）[{provenance}]{note}"
+                        f"{_sync_data_items_note(conn, services.get('dialect', 'postgres'))}")
 
 
 def macro_valid(ctx: JobContext) -> JobResult:
-    """宏观验证层六项数据采集（G4 / AD-13）：NBS 目录树 + NBS 新闻稿 + 金十同比。
+    """宏观验证层六项数据采集（G4 / AD-13）：NBS esData 目录树 + NBS 新闻稿四类稿。
 
-    16 码（PPI 细项 5 / 工业利润 2 / 固投 3 / 社零 3 / 工增 1 / 进出口同比 2）→
+    24 码（R-AD-18 全细项落地，2026-12-02 D1：PPI 细项 5 / 工业利润 4（含存货同比
+    与制造业利润）/ 固投 4（含基建新闻稿口径）/ 社零 5（含汽车类、家电类）/
+    工增 4（三大门类）/ 进出口同比 2（esData 换源，原金十接口已移除））→
     market.macro_indicator（freq='M'，val=同比%，yoy 留空）。
-    在线采集失败降级 seed JSON；值域体检不通过拒写（纪律②：宁可缺数不灌错口径）。
+    在线采集失败降级 seed JSON（旧 16 码）；值域体检不通过拒写（纪律②：宁可缺数不灌错口径）。
     """
     import pandas as pd
 
@@ -191,7 +212,7 @@ def macro_valid(ctx: JobContext) -> JobResult:
     data, provenance = None, ""
     try:
         data = collect_valid(months)
-        provenance = f"在线采集（NBS+新闻稿+金十，{months} 期窗口）"
+        provenance = f"在线采集（NBS esData+新闻稿，{months} 期窗口）"
     except Exception as exc:  # noqa: BLE001 —— 降级 seed，不阻断
         print(f"[macro-valid] 在线采集失败降级 seed JSON：{type(exc).__name__}: {exc}")
     if data is None:
@@ -210,7 +231,8 @@ def macro_valid(ctx: JobContext) -> JobResult:
         r["run_id"] = ctx.run_id
     n = upsert_dataframe(conn, table, pd.DataFrame(rows), key_cols,
                          dialect=services.get("dialect", "postgres"))
-    return JobResult(0, f"macro-valid 落库 {n} 行（16 个验证层码）[{provenance}]")
+    return JobResult(0, f"macro-valid 落库 {n} 行（24 个验证层码）[{provenance}]"
+                        f"{_sync_data_items_note(conn, services.get('dialect', 'postgres'))}")
 
 
 register_job("macro-daily", macro_daily)

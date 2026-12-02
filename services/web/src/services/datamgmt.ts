@@ -84,6 +84,63 @@ export async function getDataMgmt(): Promise<DataMgmtData> {
   };
 }
 
+/** AD-02 定时任务补充能力 · 执行历史（P3 规格 §5.9.3：按任务筛选的实例列表，
+ *  字段：触发方式（auto/manual/rerun）、起止时间、耗时、退出码、状态、重试次数、操作人）。 */
+export interface JobHistoryRow {
+  runId: string;
+  triggerType: string;
+  startedAt: string | null;
+  endedAt: string | null;
+  durationMs: number | null;
+  exitCode: number | null;
+  status: string;
+  retryCnt: number;
+  operator: string | null;
+  logSummary: string | null;
+}
+
+/** 「立即执行」白名单校验：只允许 task.job_def 已登记的 job_key（防任意命令注入）。 */
+export async function isRegisteredJob(jobKey: string): Promise<boolean> {
+  const p = await probe();
+  if (!p.available) return false;
+  const db = getPool()!;
+  const q = await db.query("SELECT 1 FROM task.job_def WHERE job_key = $1 LIMIT 1", [jobKey]);
+  return (q.rowCount ?? 0) === 1;
+}
+
+/** 执行历史：task.job_instance 按 started_at 倒序取最近 limit 条（只读 SELECT，零写库）。 */
+export async function getJobHistory(
+  jobKey: string, limit = 20,
+): Promise<{ available: boolean; reason?: string; rows: JobHistoryRow[] }> {
+  const p = await probe();
+  if (!p.available) return { available: false, reason: p.reason, rows: [] };
+  const db = getPool()!;
+  const q = await db.query(
+    `SELECT run_id, trigger_type, started_at, ended_at, duration_ms, exit_code,
+            status, retry_cnt, operator, log_summary
+       FROM task.job_instance
+      WHERE job_key = $1
+      ORDER BY started_at DESC
+      LIMIT $2`,
+    [jobKey, limit],
+  );
+  return {
+    available: true,
+    rows: q.rows.map((r) => ({
+      runId: r.run_id,
+      triggerType: r.trigger_type,
+      startedAt: r.started_at ? new Date(r.started_at).toISOString() : null,
+      endedAt: r.ended_at ? new Date(r.ended_at).toISOString() : null,
+      durationMs: r.duration_ms,
+      exitCode: r.exit_code,
+      status: r.status,
+      retryCnt: r.retry_cnt,
+      operator: r.operator ?? null,
+      logSummary: r.log_summary ?? null,
+    })),
+  };
+}
+
 /** DL-07：按编码查引用，被引用即拒绝删除。 */
 export async function checkRefs(dataId: string): Promise<
   { available: boolean; reason?: string; refs: { usedBy: string; kind: string; note: string | null }[] }

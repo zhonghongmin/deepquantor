@@ -18,7 +18,9 @@ jobs:
   - job_key: macro-monthly
     job_name: 宏观月度信号生成
     freq: monthly
-    cron_expr: "0 10 10-20 * *"       # 每月 10–20 日 10:00，发布窗口内取上月、取到即停
+    # 2026-12-02 改动：原 cron "0 10 10-20 * *"（10:00）落在 09:30–15:00 交易窗口内，
+    # 被 CronGuard R-AD-1 拦截无法登记；移至 04:00 凌晨档，仍保持 10–20 日发布窗口语义。
+    cron_expr: "0 4 10-20 * *"        # 每月 10–20 日 04:00，发布窗口内取上月、取到即停
     cli_command: "python -m dq.cli macro-monthly --window-date {date} --run-id {run_id} --trigger auto"
     timeout_sec: 3600
     retry_cnt: 3
@@ -36,3 +38,25 @@ jobs:
     enabled: true
     params:
       recent_months: 25               # 近 25 个月采集区间（月频指标 3 月趋势 + 两年锚）
+
+  - job_key: macro-aux
+    job_name: 宏观辅助指标采集（NBS 新网关 + 央行官网）
+    freq: monthly
+    cron_expr: "30 2 * * *"           # 每日 02:30（凌晨档，避开 9:30–15:00；与 macro-daily 02:00 错开）
+    cli_command: "python -m dq.cli macro-aux --window-date {date} --run-id {run_id} --trigger auto"
+    timeout_sec: 3600
+    retry_cnt: 3
+    enabled: true
+    params:
+      aux_months: 7                   # 7 取 6 期有效窗口（当月未发布自然缺尾）
+
+  - job_key: macro-valid
+    job_name: 宏观验证层六项数据采集（NBS esData + 新闻稿）
+    freq: monthly
+    cron_expr: "40 3 11-16 * *"       # 每月 11–16 日 03:40（凌晨档；PMI/CPI/PPI 等已发布，利润 27 日档外）
+    cli_command: "python -m dq.cli macro-valid --window-date {date} --run-id {run_id} --trigger auto"
+    timeout_sec: 3600
+    retry_cnt: 3
+    enabled: true
+    params:
+      valid_months: 120               # 近 10 年窗口（验证层 120 期供回测）

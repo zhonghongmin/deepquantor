@@ -212,6 +212,15 @@ select, input[type="text"] {
 }
 
 .mono { @apply font-mono text-[12px]; }
+
+/* 弹窗底部固定隔离说明（效果图 .mtip：#datamgmt 预警规则编辑弹窗） */
+.mtip {
+  @apply text-[12px] text-muted rounded-[8px] p-[10px_12px] mt-3 mb-1;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  line-height: 1.6;
+}
+
 .green { @apply text-[var(--green)] !important; }
 .amber { @apply text-[var(--amber)] !important; }
 .red { @apply text-[var(--red)] !important; }
@@ -284,6 +293,8 @@ select, input[type="text"] {
   .card { padding: 12px; }
   .kpi .val { font-size: 22px; }
   .alloc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* design-baseline §2 ≤560：.g4 .card.dim 占满整行（效果图 #macro 4+6 卡窄屏形态） */
+  .grid.grid-cols-4 .card.dim { grid-column: 1 / -1; }
 
   /* stacktable：thead 隐藏，td 转块级 + data-l 标签 */
   table.stacktable thead { display: none; }
@@ -295,6 +306,10 @@ select, input[type="text"] {
   table.stacktable tbody td::before { content: attr(data-l); color: var(--muted); text-align: left; }
   table.stacktable tbody td:first-child { font-weight: 600; }
   table.stacktable tbody td:first-child::before { content: none; }
+  /* 命中日志窄屏：时间独占一行，规则/指标/触发情况与级别换行，不产生横向滚动 */
+  .al-item { flex-wrap: wrap; gap: 6px 8px; }
+  .al-time { flex: 0 0 100%; }
+  .al-tag { margin-left: auto; }
 }
 
 /* ================= P10 宏观页（AD-10 · 对齐效果图 #macro） ================= */
@@ -341,10 +356,12 @@ select, input[type="text"] {
 .dim-ic.mon { background: #6366f1; } .dim-ic.cred { background: #10b981; }
 .dim-top .dt-nm { font-size: 11.5px; color: var(--muted); flex: 1; }
 .dim-top .dt-lag { font-size: 10.5px; color: var(--muted); flex: 0 0 auto; opacity: .85; }
-.dt-arrow { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 9px; flex: 0 0 auto; }
-.dt-arrow.up { background: #e8f6ee; color: #0f9d58; }
-.dt-arrow.dn { background: #e8f1fb; color: #0060c0; }
-.dt-arrow.flat { background: #f1f5f9; color: #64748b; }
+/* 口径徽标（需求文档 §5.9.3 同比口径统一规则 2026-12-02）：每卡口径单一且一致，
+   累计口径（官方仅发累计）用实心琥珀底+深色字醒目区分，防误读为当月同比 */
+.cal-badge { font-size: 9.5px; line-height: 1; padding: 3px 7px; border-radius: 999px;
+  white-space: nowrap; flex: 0 0 auto; color: var(--muted);
+  border: 1px solid var(--border, rgba(255,255,255,.14)); background: rgba(255,255,255,.05); }
+.cal-badge.cum { color: #221503; border-color: #f59e0b; background: #f59e0b; font-weight: 600; }
 .spk-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 9px; }
 .spk-lbl { font-size: 11px; color: var(--muted2); padding-bottom: 2px; }
 .spk-now { font-size: 22px; font-weight: 700; color: var(--navy); line-height: 1;
@@ -423,3 +440,18 @@ select, input[type="text"] {
 .md-items { display: flex; flex-wrap: wrap; gap: 6px; }
 .md-items span { font-size: 11.5px; background: #f1f5fa; color: #33475b; padding: 3px 9px;
   border-radius: 6px; border: 1px solid #e3eaf2; }
+
+/* ② 命中日志（效果图 #macro JS 2141–2153 · .al-item.hit / .al-tag.warn）
+ *   warn 级以琥珀色左边框 + 浅底高亮；级别令牌 warn=琥珀 / info=灰 / ref=蓝。 */
+.alert-log { display: flex; flex-direction: column; gap: 8px; }
+.al-item { display: flex; align-items: flex-start; gap: 11px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 11px; padding: 10px 13px; }
+.al-item.hit { border-left: 3px solid var(--amber); background: #fffdf8; }
+.al-time { font-size: 11px; color: var(--muted2); font-variant-numeric: tabular-nums; flex: 0 0 92px; padding-top: 1px; }
+.al-body { flex: 1; min-width: 0; font-size: 12px; line-height: 1.5; }
+.al-body b { color: var(--navy); }
+.al-body .mono { font-family: ui-monospace, Menlo, monospace; color: var(--navy); font-weight: 700; }
+.al-tag { flex: 0 0 auto; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.al-tag.warn { background: #fff7e6; color: #b26a00; }
+.al-tag.info { background: #f1f3f6; color: #5d7085; }
+.al-tag.ref { background: #e8f1fb; color: #0a58a2; }

@@ -81,7 +81,8 @@ class TestAuditRange:
 class TestSeed:
     def test_seed_has_all_15_codes(self):
         seed = load_seed()
-        assert set(seed) == set(VALID_CODE_META)
+        # 24 码新不变式（R-AD-18）：seed ⊆ META；seed 仅 16 码，扩容另行决策
+        assert set(seed) <= set(VALID_CODE_META)
         assert len(seed) == 16
 
     def test_seed_values_in_range(self):
@@ -142,7 +143,9 @@ class TestMacroValidJob:
         assert "seed JSON" in res.log_summary
         assert len(captured["dfs"]) == 1
         codes = set(captured["dfs"][0]["indicator_code"])
-        assert codes == set(VALID_CODE_META)
+        # 24 码新不变式：降级写入码集 ⊆ META，且含既有 16 码
+        assert codes <= set(VALID_CODE_META)
+        assert set(load_seed()) <= codes
 
     def test_online_success_uses_live_data(self, job_ctx, monkeypatch):
         ctx, captured = job_ctx

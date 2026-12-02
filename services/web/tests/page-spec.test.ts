@@ -225,7 +225,7 @@ describe("P10 #macro 符合性（AD-10 两区稿）", () => {
     expect(s).toContain("无权限");
   });
 
-  it("A-AD13-01/03/05 结构：4 张核心维度卡 + 验证层 6 项；缺项「待发布」且不画折线", async () => {
+  it("A-AD13-01/03/05 结构：4 张核心维度卡 + 验证层 6 项；缺项显「缺口 · 数据时点」空态且不画折线", async () => {
     const html = await page("/admin/macro");
     const sec1 = slice(html, "① 数据支撑", "② 指标监控预警命中日志");
     for (const dim of ["增长", "通胀", "货币", "信用"]) {
@@ -234,8 +234,15 @@ describe("P10 #macro 符合性（AD-10 两区稿）", () => {
     for (const nm of ["PPI 同比及细项", "工业企业利润", "固定资产投资", "社会消费品零售", "工业增加值", "进出口"]) {
       expect(sec1, `验证层卡缺失：${nm}`).toContain(nm);
     }
-    // 空库：6 项验证层数据未落库 → 恰 6 处「待发布」空态，不画折线
-    expect((sec1.match(/待发布/g) ?? []).length).toBe(6);
+    // spec-sync: R-AD-18 缺口口径（需求文档 2026-12-02 修订）+ 数据已落库前提变更
+    // 旧断言「空库场景：恰 6 处『待发布』」已双重失效：
+    //   ① 空态文案已改「缺口 · 数据时点」（AD-13 不以「待发布」长期占位，见 page-ad13.test.ts 同口径）；
+    //   ② 45 码 3772 行已全落库，缺口数取决于库内实际缺口，不再恒为 6。
+    // 现口径：文案断言「缺口 · 数据时点」（源级——空库场景下 6 项验证层每项渲染 1 处缺口空态）；
+    // 计数按缺口态（sub-pending 缺口标记）判断，活页面缺口文案数与缺口态标记数一一对应，随库内缺口动态变化。
+    expect(readFileSync(join(ROOT, "src/app/admin/macro/page.tsx"), "utf-8")).toContain("缺口 · 数据时点");
+    expect((sec1.match(/缺口 · 数据时点/g) ?? []).length)
+      .toBe((sec1.match(/sub-pending/g) ?? []).length);
     expect(sec1).not.toContain("polyline");
     expect(sec1).not.toContain("points=");
   });

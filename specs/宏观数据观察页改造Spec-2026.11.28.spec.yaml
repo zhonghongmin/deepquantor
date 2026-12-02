@@ -1,0 +1,528 @@
+# 由 compile_spec.py 从 Spec MD 确定性编译，非手写真源
+meta:
+  spec_source: 宏观数据观察页改造Spec-2026.11.28.md
+  source_md5: 5680b8fbe4cd6a374735aff540dbd7b6
+  compiler: compile_spec.py v1.0
+  classification: heuristic_v1
+traceability:
+  tracking_sheet: 宏观策略-2026.11.28
+  kou_jing_yuan: 《需求文档》§5.9.3 P10（两区稿）、§5.2.3（修订）、§5.2.4 R-AD-17；《数据策略总文档》§1.2 ④、§1.15、§1.16；布局以《管理端效果图》`#macro` / `#datamgmt`
+    锚点为唯一载体。本 Spec 只做开发拆解与验收，不复制口径；冲突以口径源为准。
+  decision_id: []
+gates:
+  dev_entry:
+  - id: G1
+    item: 《需求文档》§5.9.3 P10 合入稿 + §5.2.3 修订合入主文档
+    status: 待确认合入
+    consequence: 未合入不得开工
+  - id: G2
+    item: 《数据策略总文档》§1.15/§1.16 预警与预测口径同步
+    status: 待同步
+    consequence: 未同步不得开工
+  - id: G3
+    item: 《管理端效果图》`#macro` 改为两区、`#datamgmt` 增加预警规则配置 Tab
+    status: 待改
+    consequence: 页面开发以新效果图为基线
+  - id: G4
+    item: 六项验证层数据源采集/DDL 齐备（PPI 细项、工业利润、固投、社零、工增、进出口）
+    status: 待核对
+    consequence: 缺口列前置项，缺数展示空态不造数
+  - id: G5
+    item: 本地四份最新资产同步（需求/数据策略/DDL/数据库设计）
+    status: 操作项
+    consequence: 开工第一步拉取
+  stack_lock:
+  - layer: 展示
+    tech: Node.js + Next.js + Tailwind
+    landing: 本地 `#macro` 路由，只读账号消费已落库结论与配置类写入
+  - layer: 数据
+    tech: PostgreSQL 本地单库 + Redis 缓存
+    landing: 指标序列只读；预警规则读配置表（指标外键引用数据项字典）；命中日志只读展示
+  - layer: 采集
+    tech: Python `collectors/fetch_macro_aux.py`
+    landing: 六项验证层数据 + 4 卡辅助指标，官方免费源
+  layers:
+  - level: 单测
+    requirement: 每条目参数化 + 反例断言；AD-13/14/AD-02 覆盖 §4 全部验收行
+  - level: 契约
+    requirement: 页面字段白名单（无 `regime`/`asset_alloc`/`equity_weight`）；只读隔离反例；规则指标必须来自数据项字典
+  - level: 前端
+    requirement: 两区四态、字段白名单、结构断言（section 数 = 2）、规则 Tab 存在、路由键对齐
+  - level: 门禁
+    requirement: 提交前 `spec_lint` + pytest + ruff + vitest + tsc 全绿，覆盖率 ≥ 80%；门禁红不得提交
+  coverage:
+    line: 80
+    branch: 80
+    scope: input_domain
+  no_skip: true
+  effective_gate:
+    enabled: true
+    runner: verify/effective_gate.sh
+    evidence: .dev-loop/gate_evidence.json
+    min_failed_clauses: 39
+    import_assert: true
+  dod:
+  - G1~G3 文档同步完成并渲染发布。
+  - AD-10/13/14/AD-02 逐条通过 §4 验收行，测试与实现同 PR。
+  - '`#macro` 两区齐备，周期判定、周期回溯、预测信号节点数 = 0、配置字段出现数 = 0。'
+  - 六项关键数据齐备，走势无补零/填充/外推；预警命中零写回；规则指标来自数据项字典。
+  - '**编译锁通过**：`compile_spec.py check` 零漂移，spec.yaml 与 §4 断言双向一致。'
+  - 全部门禁绿，无跳过用例。
+input_domain:
+- id: IN-01
+  name: 页面只读
+  shape: '`#macro` 不出现 `regime`/`asset_alloc`/`equity_weight` 任何字段；命中前后 `macro_signal` 快照逐字段全等'
+  maps_to: []
+- id: IN-02
+  name: 预警隔离
+  shape: 预警命中不写 `macro_signal`、不触发 `confidence_delta`、不触发调仓
+  maps_to: []
+- id: IN-03
+  name: 规则来源
+  shape: 新增 / 编辑规则的指标 / 细项必须在数据项字典中存在，自由填写 → 抛错
+  maps_to: []
+- id: IN-04
+  name: 走势期数
+  shape: 默认 6 期，不足按实际期并标「近 N 期（数据不足）」，补零/前值填充/外推即失败，中间缺期断开
+  maps_to: []
+- id: IN-05
+  name: 阈值配置
+  shape: AL-01~08 阈值参数化，改写与增删无需改代码
+  maps_to: []
+acceptance:
+- id: A-AD10-01
+  source: '### 4.1 AD-10 页面骨架'
+  given: 三区单列骨架
+  when: 周期判定区 节点数 = 0
+  then:
+  - op: count_eq
+    target: 周期判定区
+    value: 0
+  - op: count_eq
+    target: 节点
+    value: 0
+  raw: 周期判定区 节点数 = 0
+  decision_id: D-19
+- id: A-AD10-02
+  source: '### 4.1 AD-10 页面骨架'
+  given: 三区单列骨架
+  when: 周期回溯区 节点数 = 0
+  then:
+  - op: count_eq
+    target: 周期回溯区
+    value: 0
+  - op: count_eq
+    target: 节点
+    value: 0
+  raw: 周期回溯区 节点数 = 0
+  decision_id: D-19
+- id: A-AD10-03
+  source: '### 4.1 AD-10 页面骨架'
+  given: 三区单列骨架
+  when: 配置占比条 节点数 = 0
+  then:
+  - op: count_eq
+    target: 配置占比条
+    value: 0
+  - op: count_eq
+    target: 节点
+    value: 0
+  raw: 配置占比条 节点数 = 0
+  decision_id: D-19
+- id: A-AD10-04
+  source: '### 4.1 AD-10 页面骨架'
+  given: 两区单列骨架
+  when: section 数 = 2
+  then:
+  - op: count_eq
+    target: section
+    value: 2
+  raw: section 数 = 2
+  decision_id: D-19
+- id: A-AD10-08
+  source: '### 4.1 AD-10 页面骨架'
+  given: 两区单列骨架
+  when: 预测信号区 节点数 = 0
+  then:
+  - op: count_eq
+    target: 预测信号区
+    value: 0
+  - op: count_eq
+    target: 节点
+    value: 0
+  raw: 预测信号区 节点数 = 0
+  decision_id: D-19
+- id: A-AD10-05
+  source: '### 4.1 AD-10 页面骨架'
+  given: 页头数据截至/批次
+  when: 页头显示 `data_as_of` 且非 `now()`
+  then:
+  - op: text_eq
+    value: data_as_of
+  raw: 页头显示 `data_as_of` 且非 `now()`
+  decision_id: D-19
+- id: A-AD10-06
+  source: '### 4.1 AD-10 页面骨架'
+  given: 页头数据截至/批次
+  when: 批次来自已落库批次
+  then:
+  - op: assert_text
+    value: 批次来自已落库批次
+  raw: 批次来自已落库批次
+  decision_id: D-19
+- id: A-AD10-07
+  source: '### 4.1 AD-10 页面骨架'
+  given: 四态
+  when: 空/加载/错误/无权限四态各 1 条 UI 快照断言
+  then:
+  - op: assert_text
+    value: 空/加载/错误/无权限四态各 1 条 UI 快照断言
+  raw: 空/加载/错误/无权限四态各 1 条 UI 快照断言
+  decision_id: D-19
+- id: A-AD13-01
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 四张维度卡
+  when: 维度卡 出现数 = 4
+  then:
+  - op: count_eq
+    target: 出现
+    value: 4
+  - op: occurrence_eq
+    value: 4
+  - op: occurrence_eq
+    target: 维度卡
+    value: 4
+  raw: 维度卡 出现数 = 4
+  decision_id: D-19
+- id: A-AD13-02
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 四张维度卡
+  when: 每卡折线期数 = 6（数据不足按实际期并标注）
+  then:
+  - op: count_eq
+    target: 每卡折线期
+    value: 6
+  raw: 每卡折线期数 = 6（数据不足按实际期并标注）
+  decision_id: D-19
+- id: A-AD13-03
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 六项明细表
+  when: 验证层关键数据 出现数 ≥ 6
+  then:
+  - op: occurrence_at_least
+    value: 6
+  - op: occurrence_at_least
+    target: 验证层关键数据
+    value: 6
+  raw: 验证层关键数据 出现数 ≥ 6
+  decision_id: D-19
+- id: A-AD13-04
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 六项明细表
+  when: 每项含最新值/近 6 期方向/发布时点，发布时点置于卡片标题右侧空白处
+  then:
+  - op: assert_text
+    value: 每项含最新值/近 6 期方向/发布时点，发布时点置于卡片标题右侧空白处
+  raw: 每项含最新值/近 6 期方向/发布时点，发布时点置于卡片标题右侧空白处
+  decision_id: D-19
+- id: A-AD13-07
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 六项明细表
+  when: 细项清单完整：4 卡辅助细项与 6 项验证层细项按需求文档 §5.9.3 清单逐项出现，缺 1 项即失败
+  then:
+  - op: assert_text
+    value: 细项清单完整：4 卡辅助细项与 6 项验证层细项按需求文档 §5.9.3 清单逐项出现，缺 1 项即失败
+  raw: 细项清单完整：4 卡辅助细项与 6 项验证层细项按需求文档 §5.9.3 清单逐项出现，缺 1 项即失败
+  decision_id: D-19
+- id: A-AD13-08
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 六项明细表
+  when: 每细项近 6 期数值齐备（数据不足按实际期并标注，禁止无说明截断）
+  then:
+  - op: assert_text
+    value: 每细项近 6 期数值齐备（数据不足按实际期并标注，禁止无说明截断）
+  raw: 每细项近 6 期数值齐备（数据不足按实际期并标注，禁止无说明截断）
+  decision_id: D-19
+- id: A-AD13-09
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 六项明细表
+  when: 卡片发布时点齐备且置于标题右侧；口径来源 nbs_esdata / pbc_afre_stock / customs 与三部门映射由采集侧按《数据策略总文档》维护，不在卡片展示
+  then:
+  - op: assert_text
+    value: 卡片发布时点齐备且置于标题右侧；口径来源 nbs_esdata / pbc_afre_stock / customs 与三部门映射由采集侧按《数据策略总文档》维护，不在卡片展示
+  raw: 卡片发布时点齐备且置于标题右侧；口径来源 nbs_esdata / pbc_afre_stock / customs 与三部门映射由采集侧按《数据策略总文档》维护，不在卡片展示
+  decision_id: D-19
+- id: A-AD13-05
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 六项明细表
+  when: 仅换源确认无数据的细项允许标缺口并注明来源；以「待发布」长期占位替代已接入细项即失败
+  then:
+  - op: assert_text
+    value: 仅换源确认无数据的细项允许标缺口并注明来源；以「待发布」长期占位替代已接入细项即失败
+  raw: 仅换源确认无数据的细项允许标缺口并注明来源；以「待发布」长期占位替代已接入细项即失败
+  decision_id: D-19
+- id: A-AD13-06
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 走势防造假
+  when: 方向以箭头呈现且变化量文案 节点数 = 0
+  then:
+  - op: count_eq
+    target: 方向以箭头呈现且变化量文案
+    value: 0
+  - op: count_eq
+    target: 节点
+    value: 0
+  raw: 方向以箭头呈现且变化量文案 节点数 = 0
+  decision_id: D-19
+- id: A-AD14-01
+  source: '### 4.3 AD-14 指标监控预警命中日志区'
+  given: 命中日志只读
+  when: 配置入口 节点数 = 0
+  then:
+  - op: count_eq
+    target: 配置入口
+    value: 0
+  - op: count_eq
+    target: 节点
+    value: 0
+  raw: 配置入口 节点数 = 0
+  decision_id: D-19
+- id: A-AD14-02
+  source: '### 4.3 AD-14 指标监控预警命中日志区'
+  given: 命中日志只读
+  when: 规则表 节点数 = 0
+  then:
+  - op: count_eq
+    target: 规则表
+    value: 0
+  - op: count_eq
+    target: 节点
+    value: 0
+  raw: 规则表 节点数 = 0
+  decision_id: D-19
+- id: A-AD14-03
+  source: '### 4.3 AD-14 指标监控预警命中日志区'
+  given: 命中日志字段
+  when: 日志含 时间/规则编号/指标/触发情况/级别
+  then:
+  - op: assert_text
+    value: 日志含 时间/规则编号/指标/触发情况/级别
+  raw: 日志含 时间/规则编号/指标/触发情况/级别
+  decision_id: D-19
+- id: A-AD14-04
+  source: '### 4.3 AD-14 指标监控预警命中日志区'
+  given: 命中即日志
+  when: 给定 CPI 1.3% → AL-01 命中日志 1 条且高亮
+  then:
+  - op: condition_hit
+    given: CPI 1.3%
+    target: AL-01
+  raw: 给定 CPI 1.3% → AL-01 命中日志 1 条且高亮
+  decision_id: D-19
+- id: A-AD14-05
+  source: '### 4.3 AD-14 指标监控预警命中日志区'
+  given: 命中即日志
+  when: 给定 PMI 连续 3 期 ≥50 → AL-03 命中日志 1 条
+  then:
+  - op: condition_hit
+    given: PMI 连续 3 期 ≥50
+    target: AL-03
+  raw: 给定 PMI 连续 3 期 ≥50 → AL-03 命中日志 1 条
+  decision_id: D-19
+- id: A-AD02-01
+  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  given: 规则列表
+  when: 初始 AL-01~08 规则 出现数 = 8
+  then:
+  - op: count_eq
+    target: 出现
+    value: 8
+  - op: occurrence_eq
+    value: 8
+  - op: occurrence_eq
+    target: 规则
+    value: 8
+  raw: 初始 AL-01~08 规则 出现数 = 8
+  decision_id: D-19
+- id: A-AD02-02
+  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  given: 新增规则
+  when: 提交新增 → 规则数 +1 且编号 = 当前最大编号 +1
+  then:
+  - op: assert_text
+    value: 提交新增 → 规则数 +1 且编号 = 当前最大编号 +1
+  raw: 提交新增 → 规则数 +1 且编号 = 当前最大编号 +1
+  decision_id: D-19
+- id: A-AD02-03
+  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  given: 删除规则
+  when: 确认删除 → 规则数 −1 且该编号 节点数 = 0
+  then:
+  - op: count_eq
+    target: 且该编号
+    value: 0
+  - op: count_eq
+    target: 节点
+    value: 0
+  raw: 确认删除 → 规则数 −1 且该编号 节点数 = 0
+  decision_id: D-19
+- id: A-AD02-04
+  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  given: 指标来源
+  when: 指标 / 细项下拉选项集合 = 已接入数据项集合
+  then:
+  - op: assert_text
+    value: 指标 / 细项下拉选项集合 = 已接入数据项集合
+  raw: 指标 / 细项下拉选项集合 = 已接入数据项集合
+  decision_id: D-19
+- id: A-AD02-05
+  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  given: 编辑回显
+  when: 打开 AL-01 编辑 → 指标回显 CPI 同比
+  then:
+  - op: assert_text
+    value: 打开 AL-01 编辑 → 指标回显 CPI 同比
+  raw: 打开 AL-01 编辑 → 指标回显 CPI 同比
+  decision_id: D-19
+- id: A-AD02-06
+  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  given: 字段齐备
+  when: 每条规则含 规则类型/触发条件/级别/启用
+  then:
+  - op: assert_text
+    value: 每条规则含 规则类型/触发条件/级别/启用
+  raw: 每条规则含 规则类型/触发条件/级别/启用
+  decision_id: D-19
+negative:
+- id: N-AD13-01
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 走势防造假
+  when: 补零/前值填充/外推任一出现即失败
+  then:
+  - op: forbidden_pattern
+    values:
+    - 补零
+    - 前值填充
+    - 外推
+  raw: 补零/前值填充/外推任一出现即失败
+  decision_id: D-19
+- id: N-AD13-02
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 走势防造假
+  when: 中间缺期折线断开
+  then:
+  - op: assert_text
+    value: 中间缺期折线断开
+  raw: 中间缺期折线断开
+  decision_id: D-19
+- id: N-AD13-03
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 走势防造假
+  when: 「环比」出现数 = 0
+  then:
+  - op: count_eq
+    target: 「环比」出现
+    value: 0
+  - op: occurrence_eq
+    value: 0
+  - op: occurrence_eq
+    target: 「环比」
+    value: 0
+  raw: 「环比」出现数 = 0
+  decision_id: D-19
+- id: N-AD13-05
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 展示纪律
+  when: 卡片内「来源」字样 节点数 = 0；发布时点位于卡片标题行而非卡片底部独立行
+  then:
+  - op: count_eq
+    target: 卡片内「来源」字样
+    value: 0
+  - op: count_eq
+    target: 节点
+    value: 0
+  raw: 卡片内「来源」字样 节点数 = 0；发布时点位于卡片标题行而非卡片底部独立行
+  decision_id: D-19
+- id: N-AD13-04
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 只读隔离
+  when: 命中前后 `macro_signal` 快照逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 命中前后 `macro_signal` 快照逐字段全等
+  decision_id: D-25
+- id: N-AD14-01
+  source: '### 4.3 AD-14 指标监控预警命中日志区'
+  given: 缺数态
+  when: 指标待发布时标「待发布」且不判命中，不出现 0 值兜底
+  then:
+  - op: assert_text
+    value: 指标待发布时标「待发布」且不判命中，不出现 0 值兜底
+  raw: 指标待发布时标「待发布」且不判命中，不出现 0 值兜底
+  decision_id: D-19
+- id: N-AD14-02
+  source: '### 4.3 AD-14 指标监控预警命中日志区'
+  given: 零写回
+  when: 命中前后 `macro_signal` 快照逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 命中前后 `macro_signal` 快照逐字段全等
+  decision_id: D-25
+- id: N-AD14-03
+  source: '### 4.3 AD-14 指标监控预警命中日志区'
+  given: 日频隔离
+  when: DR001/量价背离/税期/高频印证 行 出现数 = 0
+  then:
+  - op: count_eq
+    target: 出现
+    value: 0
+  - op: occurrence_eq
+    value: 0
+  - op: occurrence_eq
+    target: 行
+    value: 0
+  raw: DR001/量价背离/税期/高频印证 行 出现数 = 0
+  decision_id: D-30
+- id: N-AD02-01
+  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  given: 指标来源
+  when: 自由填写指标 → 抛错
+  then:
+  - op: raises
+    exception: ValueError
+  raw: 自由填写指标 → 抛错
+  decision_id: D-19
+- id: N-AD02-02
+  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  given: 必填校验
+  when: 触发条件为空提交 → 拒绝且规则数不变
+  then:
+  - op: assert_text
+    value: 触发条件为空提交 → 拒绝且规则数不变
+  raw: 触发条件为空提交 → 拒绝且规则数不变
+  decision_id: D-19
+- id: N-AD02-03
+  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  given: 命中隔离
+  when: 规则增删前后 `macro_signal` 快照逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 规则增删前后 `macro_signal` 快照逐字段全等
+  decision_id: D-25
+observe:
+- object: 数据 DAG
+  supplied_by: 待声明
+  shape: 采集 → 落库 → 只读展示；上游失败 → 该区空态 + 数据时点，不回落 0 值
+forbidden:
+- object: 范畴隔离
+  supplied_by: 待声明
+  shape: 本页不展示周期象限、不输出配置比例、不做买卖建议
+- object: 只读铁律
+  supplied_by: 待声明
+  shape: 预警命中日志与数据支撑均不反写 `factors`/`regime`/`equity_weight`/`confidence`；规则配置写入独立存储
+- object: 跨页隔离
+  supplied_by: 待声明
+  shape: '`#advice` 的周期与配置产出不受本页改造影响'
+state:
+  runtime: .dev-loop/state.json
+  sheet: 宏观策略-2026.11.28

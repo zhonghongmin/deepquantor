@@ -33,6 +33,9 @@ coverage/
 test-results/
 playwright-report/
 
+# dev-loop 运行态（轮次状态/命题缓存，不入库）
+.dev-loop/
+
 # ── 数据库与运行时数据（数据/日志/备份一律落 D:\develop\<中间件>\，不入应用目录）
 *.sqlite
 *.sqlite3

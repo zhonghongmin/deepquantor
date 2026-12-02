@@ -23,7 +23,12 @@
 #>
 [CmdletBinding()]
 param(
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    # 编译锁/doc-sync 闸门的资产路径（可选）：指向本地同步的 Spec 与需求文档副本。
+    # 未提供或文件不存在时自动跳过（资产以网盘为真值，本地需先拉最新版）。
+    [string]$SpecMd = "",
+    [string]$SpecYaml = "",
+    [string]$ReqDoc = ""
 )
 
 $ErrorActionPreference = 'Continue'
@@ -51,6 +56,20 @@ function Invoke-Step {
 
 Invoke-Step -Name 'spec_lint' -Dir $root -Command {
     python "$root\scripts\spec_lint.py" --spec "$root\spec" --root $root
+}
+
+# 编译锁 + doc-sync 闸门（compile_spec.py，2026-12-03）：仅当资产路径有效时启用
+if ($SpecMd -and $SpecYaml -and (Test-Path $SpecMd) -and (Test-Path $SpecYaml)) {
+    Invoke-Step -Name 'compile_spec check（编译锁）' -Dir $root -Command {
+        python "$root\scripts\compile_spec.py" check $SpecMd $SpecYaml
+    }
+    if ($ReqDoc -and (Test-Path $ReqDoc)) {
+        Invoke-Step -Name 'compile_spec doc-sync（需求→Spec）' -Dir $root -Command {
+            python "$root\scripts\compile_spec.py" doc-sync $ReqDoc $SpecMd $SpecYaml
+        }
+    }
+} else {
+    Write-Host "跳过 compile_spec 闸门（未提供 -SpecMd/-SpecYaml 本地副本）" -ForegroundColor DarkGray
 }
 
 Invoke-Step -Name 'ruff（Python）' -Dir "$root\cli" -Command {

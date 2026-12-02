@@ -4,13 +4,16 @@ import { useEffect, useState } from "react";
 import { apiGet, apiPost, apiPut, apiDelete } from "@/lib/api";
 import { EmptyState } from "@/components/EmptyState";
 import type { ApiResponse } from "@/lib/api";
-import type { DataMgmtData, DataItemRow, JobRow } from "@/services/datamgmt";
+import type { DataMgmtData, DataItemRow, JobRow, JobHistoryRow } from "@/services/datamgmt";
 import type { WarnRuleData, WarnRuleRow } from "@/services/warnrule";
 import { RULE_TYPE_TXT, RULE_LEVEL_TXT } from "@/lib/warnrule-meta";
 
 /** P3 数据管理（AD-02 / SC-06 / DL-05）：数据项 / 定时任务两 Tab，唯一数据资产写入口。 */
 
 interface RefRow { usedBy: string; kind: string; note: string | null }
+
+/** 执行历史触发方式文案（P3 规格：自动 / 手动 / 补跑）。 */
+const TRIGGER_TXT: Record<string, string> = { auto: "自动", manual: "手动", rerun: "补跑" };
 
 export default function DataMgmtPage() {
   const [tab, setTab] = useState<"items" | "jobs" | "warn">("items");
@@ -25,6 +28,10 @@ export default function DataMgmtPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [refModal, setRefModal] = useState<{ item: DataItemRow; refs: RefRow[] } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<DataItemRow | null>(null);
+  // AD-02 定时任务补充能力：「立即执行」确认 + loading 态 / 「执行历史」弹窗（P3 规格 §5.9.3）
+  const [confirmRun, setConfirmRun] = useState<JobRow | null>(null);
+  const [runningKey, setRunningKey] = useState<string | null>(null);
+  const [hist, setHist] = useState<{ job: JobRow; rows: JobHistoryRow[]; loading: boolean; err: string | null } | null>(null);
 
   const load = () =>
     apiGet<DataMgmtData>("/api/datamgmt/items").then((r: ApiResponse<DataMgmtData>) => {
@@ -59,10 +66,40 @@ export default function DataMgmtPage() {
     load();
   };
 
+  // AD-02「立即执行」：POST 触发 dq.cli（route 零写库，job_instance 由 CLI 自写），完成后刷新列表
+  const doRun = async (j: JobRow) => {
+    setRunningKey(j.jobKey);
+    const r = await apiPost<{ jobKey: string; runId: string; exitCode: number | null; detail?: string }>(
+      "/api/datamgmt/jobs/run", { jobKey: j.jobKey },
+    );
+    setRunningKey(null);
+    setConfirmRun(null);
+    setToast(`${r.message}${r.data?.detail ? ` · ${r.data.detail}` : ""}`);
+    load();
+  };
+
+  // AD-02「执行历史」：该任务最近 20 条 job_instance（按 started_at 倒序）
+  const openHistory = async (j: JobRow) => {
+    setHist({ job: j, rows: [], loading: true, err: null });
+    const r = await apiGet<{ available: boolean; reason?: string; rows: JobHistoryRow[] }>(
+      `/api/datamgmt/jobs/history?job_key=${encodeURIComponent(j.jobKey)}`,
+    );
+    setHist((h) => (h && h.job.jobKey === j.jobKey
+      ? { job: j, rows: r.data?.rows ?? [], loading: false, err: r.code === 0 ? null : r.message }
+      : h));
+  };
+
   const fmt = (iso: string) => {
     const d = new Date(iso);
     return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   };
+  const fmtFull = (iso: string | null) => {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  };
+  const fmtMs = (ms: number | null) => (ms == null ? "—" : ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`);
 
   if (err) {
     return (
@@ -176,8 +213,13 @@ export default function DataMgmtPage() {
                           ) : "—"}
                         </td>
                         <td data-l="操作" style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                          {/* 「编辑」（启停/改 cron）属 AD-02 另一验收面，本轮不做，保留占位 */}
                           <button className="btn ghost sm">编辑</button>{" "}
-                          <button className="btn ghost sm">执行历史</button>
+                          <button className="btn ghost sm" onClick={() => openHistory(j)}>执行历史</button>{" "}
+                          <button className="btn ghost sm" disabled={runningKey === j.jobKey}
+                            onClick={() => setConfirmRun(j)}>
+                            {runningKey === j.jobKey ? "执行中…" : "立即执行"}
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -251,6 +293,76 @@ export default function DataMgmtPage() {
           </div>
         </div>
       )}
+      {/* AD-02「立即执行」：确认弹窗（显示任务名）→ POST /api/datamgmt/jobs/run */}
+      {confirmRun && (
+        <div className="card" style={{ position: "fixed", inset: "30% 32%", zIndex: 50 }}>
+          <h3>立即执行 · {confirmRun.jobName}</h3>
+          <p>
+            确认立即触发 <b className="mono">{confirmRun.jobKey}</b>？
+            将以手动方式（trigger=manual、操作人 admin-web）执行一次采集，
+            状态 / 退出码 / 日志摘要由 CLI 自写 <span className="mono">task.job_instance</span>，
+            结果可在「执行历史」中查看。
+          </p>
+          <div className="flex gap-2 justify-end mt-3">
+            <button className="btn ghost" onClick={() => setConfirmRun(null)}>取消</button>
+            <button className="btn" disabled={runningKey === confirmRun.jobKey}
+              onClick={() => doRun(confirmRun)}>
+              {runningKey === confirmRun.jobKey ? "执行中…" : "确认执行"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* AD-02「执行历史」：job_instance 最近 20 条（触发方式/起止时间/耗时/退出码/状态/重试/操作人/日志摘要） */}
+      {hist && (
+        <div className="card" style={{ position: "fixed", inset: "10% 16%", zIndex: 50, overflow: "auto" }}>
+          <div className="flex items-center justify-between">
+            <h3>执行历史 · {hist.job.jobName} <span className="mono">{hist.job.jobKey}</span></h3>
+            <button aria-label="关闭" className="btn ghost sm" onClick={() => setHist(null)} style={{ border: "none" }}>×</button>
+          </div>
+          {hist.loading ? (
+            <EmptyState title="加载中…" />
+          ) : hist.err ? (
+            <EmptyState title="执行历史加载失败" sub={hist.err} />
+          ) : hist.rows.length === 0 ? (
+            <EmptyState title="暂无执行记录" sub={`任务 ${hist.job.jobKey} 尚无 job_instance 记录`} />
+          ) : (
+            <div className="tscroll">
+              <table className="stacktable">
+                <thead>
+                  <tr>
+                    <th>触发方式</th><th>开始时间</th><th>结束时间</th><th>耗时</th>
+                    <th>退出码</th><th>状态</th><th>重试</th><th>操作人</th><th>日志摘要</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {hist.rows.map((r, k) => (
+                    <tr key={r.runId || k}>
+                      <td data-l="触发方式">
+                        <span className={`tag ${r.triggerType === "auto" ? "gray" : "ok"}`}>
+                          {TRIGGER_TXT[r.triggerType] ?? r.triggerType}
+                        </span>
+                      </td>
+                      <td data-l="开始时间" className="mono">{fmtFull(r.startedAt)}</td>
+                      <td data-l="结束时间" className="mono">{fmtFull(r.endedAt)}</td>
+                      <td data-l="耗时" className="mono">{fmtMs(r.durationMs)}</td>
+                      <td data-l="退出码" className="mono">{r.exitCode ?? "—"}</td>
+                      <td data-l="状态">
+                        <span className={`tag ${r.status === "success" ? "ok" : r.status === "running" ? "gray" : "bad"}`}>{r.status}</span>
+                      </td>
+                      <td data-l="重试">{r.retryCnt}</td>
+                      <td data-l="操作人">{r.operator ?? "—"}</td>
+                      <td data-l="日志摘要" className="mono" style={{ maxWidth: 360, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={r.logSummary ?? ""}>
+                        {(r.logSummary ?? "").slice(0, 80) || "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -313,19 +425,89 @@ function ItemForm({ initial, onClose, onSaved }: {
 // 零写回（D-25）：仅写 signal.macro_warn_rule，与信号库隔离
 // ─────────────────────────────────────────────────────────────
 
+/** 触发条件人类可读文本（效果图语义：阈值突破=比较符+数值；连续期/连续变化=期数+条件）。
+ *  结构化 condition_json 原样存储不变（预警引擎不受影响），仅展示层转换。 */
+/** 比较符号 → 展示符号（效果图口径：≥ / ≤）。 */
+const OPSYM: Record<string, string> = { ">=": "≥", "<=": "≤", ">": ">", "<": "<" };
+const normOp = (op: string) =>
+  op === "≥" ? ">=" : op === "≤" ? "<=" : op;
+
+/** condition JSON → 人类可读文本（表格摘要 + 编辑弹窗回显共用）。 */
+function conditionToText(ruleType: string, c: Record<string, unknown>): string {
+  const f = (v: unknown) => (typeof v === "number" ? `${v}` : String(v ?? ""));
+  if (ruleType === "threshold") {
+    const or = Array.isArray(c.or) ? (c.or as Record<string, unknown>[]) : [];
+    return or.length
+      ? or.map((x) => `${OPSYM[String(x.op)] ?? String(x.op)} ${f(x.value)}`).join(" 或 ")
+      : "";
+  }
+  if (ruleType === "streak") return `连续 ${f(c.n)} 期 ${OPSYM[String(c.op)] ?? String(c.op)} ${f(c.value)}`;
+  if (ruleType === "flip") return "由正转负 / 由负转正";
+  if (ruleType === "cum_change") return `连续 ${f(c.n)} 期累计上行 ≥ ${f(c.pct)}%`;
+  if (ruleType === "decline") return `连续 ${f(c.n)} 期回落`;
+  return "";
+}
+
+/** 各类型触发条件输入框动态 placeholder（效果图：单行文本输入）。 */
+const COND_PLACEHOLDER: Record<string, string> = {
+  threshold: "如：≥ 1.2",
+  streak: "如：连续 3 期 ≥ 50",
+  cum_change: "如：连续 3 期累计上行 ≥ 1%",
+  decline: "如：连续 2 期回落",
+  flip: "如：由正转负 / 由负转正",
+};
+
+/**
+ * 触发条件文本 → 结构化 condition JSON（存储结构不变，预警引擎不受影响）。
+ * 解析失败返回错误文案（提示具体格式示例），由调用方拒绝保存，不做静默兜底。
+ * 解析口径覆盖初始 8 条种子规则常见写法：≥/≤/>/</「突破 X%」、连续 N 期 op X、
+ * 连续 N 期累计上行 op X%、连续 N 期（同比）回落、符号翻转任意说明文本。
+ */
+function textToCondition(ruleType: string, text: string): Record<string, unknown> | string {
+  const t = text.trim();
+  const fail = (example: string) =>
+    `无法解析触发条件「${t || "空"}」，请按格式填写，如：${example}`;
+  const num = "-?\\d+(?:\\.\\d+)?";
+  if (ruleType === "flip") return {}; // 符号翻转无参数（validateCondition 放行空对象）
+  if (ruleType === "threshold") {
+    // 逐条拆分（或 / or / 分号 / 逗号），每条提取 op 与数值；「突破 X%」视为 > X
+    const parts = t.split(/\s*(?:或|或者|or|OR|；|;|，)\s*/i).filter(Boolean);
+    const or: { op: string; value: number }[] = [];
+    for (const p of parts) {
+      const m = new RegExp(`(?:突破|单期|达到|超过)?\\s*(>=|<=|≥|≤|>|<)\\s*(${num})\\s*%?`).exec(p);
+      if (m) { or.push({ op: normOp(m[1]), value: Number(m[2]) }); continue; }
+      const b = new RegExp(`突破\\s*(${num})\\s*%?`).exec(p);
+      if (b) { or.push({ op: ">", value: Number(b[1]) }); continue; }
+      return fail("≥ 1.2 或 < 49.5 或 > 50.5（阈值突破可写「突破 1.2%」）");
+    }
+    if (!or.length) return fail("≥ 1.2 或 < 49.5 或 > 50.5");
+    return { or };
+  }
+  if (ruleType === "streak") {
+    const m = new RegExp(`连续\\s*(\\d+)\\s*期\\s*(>=|<=|≥|≤|>|<)\\s*(${num})\\s*%?`).exec(t);
+    if (!m) return fail("连续 3 期 ≥ 50");
+    return { op: normOp(m[2]), value: Number(m[3]), n: Number(m[1]) };
+  }
+  if (ruleType === "cum_change") {
+    const m = new RegExp(
+      `连续\\s*(\\d+)\\s*期\\s*(?:累计|同比)?\\s*(上行|涨幅|上升|回落|下行|下降)?\\s*(>=|<=|≥|≤|>|<)?\\s*(${num})\\s*%?(?:pct|个百分点)?`,
+    ).exec(t);
+    if (!m || !m[4]) return fail("连续 3 期累计上行 ≥ 1%");
+    if (m[2] && !/^(上行|涨幅|上升)$/.test(m[2]))
+      return fail("连续 3 期累计上行 ≥ 1%（连续回落请选「连续回落」类型）");
+    return { n: Number(m[1]), pct: Number(m[4]) };
+  }
+  if (ruleType === "decline") {
+    const m = /连续\s*(\d+)\s*期/.exec(t);
+    if (!m) return fail("连续 2 期回落（或：连续 2 期同比回落）");
+    return { n: Number(m[1]) };
+  }
+  return fail("连续 3 期 ≥ 50");
+}
+
 /** 触发条件摘要（表格展示）。 */
 function condSummary(r: WarnRuleRow): string {
-  const c = r.condition as Record<string, unknown>;
-  const f = (v: unknown) => (typeof v === "number" ? `${v}` : String(v ?? ""));
-  if (r.ruleType === "threshold") {
-    const or = Array.isArray(c.or) ? (c.or as Record<string, unknown>[]) : [];
-    return or.length ? or.map((x) => `${x.op}${f(x.value)}`).join(" 或 ") : "—";
-  }
-  if (r.ruleType === "streak") return `连续 ${f(c.n)} 期 ${f(c.op)}${f(c.value)}`;
-  if (r.ruleType === "flip") return "符号翻转";
-  if (r.ruleType === "cum_change") return `连续 ${f(c.n)} 期累计上行 > ${f(c.pct)}pct`;
-  if (r.ruleType === "decline") return `连续 ${f(c.n)} 期回落`;
-  return "—";
+  return conditionToText(r.ruleType, r.condition);
 }
 
 function WarnRuleTab() {
@@ -387,7 +569,7 @@ function WarnRuleTab() {
                   return (
                     <tr key={r.ruleCode}>
                       <td data-l="编号" className="mono"><b>{r.ruleCode}</b></td>
-                      <td data-l="指标 / 细项">{ind ? `${ind.name}（${r.indicator}）` : r.indicator}</td>
+                      <td data-l="指标 / 细项">{ind ? ind.name : r.indicator}</td>
                       <td data-l="规则类型">{RULE_TYPE_TXT[r.ruleType] ?? r.ruleType}</td>
                       <td data-l="触发条件" className="mono">{condSummary(r)}</td>
                       <td data-l="级别">
@@ -442,20 +624,7 @@ function WarnRuleTab() {
   );
 }
 
-type Condition =
-  | { kind: "threshold"; or: { op: string; value: number }[] }
-  | { kind: "streak"; op: string; value: number; n: number }
-  | { kind: "flip" }
-  | { kind: "cum_change"; n: number; pct: number }
-  | { kind: "decline"; n: number };
-
-function defaultCondition(t: string): Condition {
-  if (t === "threshold") return { kind: "threshold", or: [{ op: ">", value: 0 }] };
-  if (t === "streak") return { kind: "streak", op: ">=", value: 0, n: 3 };
-  if (t === "flip") return { kind: "flip" };
-  if (t === "cum_change") return { kind: "cum_change", n: 3, pct: 1 };
-  return { kind: "decline", n: 2 };
-}
+type Condition = Record<string, unknown>;
 
 function RuleForm({ initial, indicators, onClose, onSaved }: {
   initial: WarnRuleRow | null;
@@ -469,33 +638,38 @@ function RuleForm({ initial, indicators, onClose, onSaved }: {
     level: initial?.level ?? "warn",
     enabled: initial?.enabled ?? true,
   });
-  const [cond, setCond] = useState<Condition>(() => {
-    const c = (initial?.condition ?? {}) as Record<string, unknown>;
-    const t = initial?.ruleType ?? "threshold";
-    if (t === "threshold")
-      return { kind: "threshold", or: Array.isArray(c.or) && c.or.length ? c.or as { op: string; value: number }[] : [{ op: ">", value: 0 }] };
-    if (t === "streak")
-      return { kind: "streak", op: String(c.op ?? ">="), value: Number(c.value ?? 0), n: Number(c.n ?? 3) };
-    if (t === "cum_change") return { kind: "cum_change", n: Number(c.n ?? 3), pct: Number(c.pct ?? 1) };
-    if (t === "decline") return { kind: "decline", n: Number(c.n ?? 2) };
-    return { kind: "flip" };
-  });
+  // 触发条件（效果图：单行文本框；编辑时由 condition JSON 回显，保存时解析回结构化存储）
+  const [cond, setCond] = useState<string>(() =>
+    initial ? conditionToText(initial.ruleType, initial.condition) : "");
   const [msg, setMsg] = useState<string | null>(null);
 
-  const buildCondition = (): Record<string, unknown> | null => {
-    if (cond.kind === "flip") return {};
-    if (cond.kind === "threshold") return { or: cond.or };
-    return { ...cond, kind: undefined } as Record<string, unknown>;
+  // 规则类型下拉以效果图为准（阈值突破/阈值/连续期/连续变化/符号翻转）；
+  // 「阈值」内部映射 threshold（与阈值突破同构型）；「连续回落」不在下拉集合中，
+  // 仅编辑既有 decline 规则时临时追加并选中（保存保持 decline，不静默改类型）。
+  const typeOpts: { label: string; type: string }[] = [
+    { label: "阈值突破", type: "threshold" },
+    { label: "阈值", type: "threshold" },
+    { label: "连续期", type: "streak" },
+    { label: "连续变化", type: "cum_change" },
+    { label: "符号翻转", type: "flip" },
+  ];
+  if (initial?.ruleType === "decline") typeOpts.push({ label: RULE_TYPE_TXT["decline"], type: "decline" });
+  const curTypeLabel = typeOpts.find((o) => o.type === form.rule_type)?.label ?? form.rule_type;
+
+  const changeType = (label: string) => {
+    const opt = typeOpts.find((o) => o.label === label);
+    if (!opt) return;
+    setForm({ ...form, rule_type: opt.type });
+    setCond(""); // 换类型后条件格式不同，清空待重新填写
   };
 
   const save = async () => {
-    const condition = buildCondition();
-    // N-AD02-02：触发条件为空 → 前端先拒绝（后端仍强校验）
-    if (cond.kind !== "flip" && Object.values({ ...condition, or: undefined }).every((v) => v === undefined || v === null || v === "")) {
-      setMsg("触发条件不能为空");
-      return;
-    }
-    const payload = { ...form, condition };
+    // N-AD02-01/02 前置校验（后端仍强校验）：指标必选、触发条件必填且可解析
+    if (!form.indicator) { setMsg("请选择指标 / 细项。"); return; }
+    if (!cond.trim()) { setMsg("请填写触发条件。"); return; }
+    const parsed = textToCondition(form.rule_type, cond);
+    if (typeof parsed === "string") { setMsg(parsed); return; } // 解析失败 → 提示格式示例并拒绝保存
+    const payload = { ...form, condition: parsed };
     const res = initial
       ? await apiPut<{ ruleCode?: string }>("/api/datamgmt/warnrules", { rule_code: initial.ruleCode, ...payload })
       : await apiPost<{ ruleCode?: string }>("/api/datamgmt/warnrules", payload);
@@ -503,79 +677,51 @@ function RuleForm({ initial, indicators, onClose, onSaved }: {
     else setMsg(res.message);
   };
 
-  const opts = (xs: string[]) => xs.map((x) => <option key={x} value={x}>{x}</option>);
-  const numInput = (label: string, v: number, set: (n: number) => void) => (
-    <label>{label} <input style={{ width: 90 }} type="number" value={v}
-      onChange={(e) => set(Number(e.target.value))} /></label>
-  );
+  // 历史规则指标不在字典 → 下拉回显原编码，可编辑时重新选择（保留原引用，不造名）
+  const histMissing = !!initial && !indicators.some((i) => i.code.toUpperCase() === initial.indicator.toUpperCase());
 
   return (
     <div className="card" style={{ position: "fixed", inset: "12% 28%", zIndex: 50, overflow: "auto" }}>
-      <h3>{initial ? `编辑预警规则 · ${initial.ruleCode}` : "新增预警规则"}</h3>
-      {initial && <p className="foot-note">编号不可修改：{initial.ruleCode}</p>}
+      {/* 弹窗按效果图（#datamgmt openModal）：标题行 + × 关闭，底部取消 / 保存；不设编号横幅 */}
+      <div className="flex items-center justify-between">
+        <h3>{initial ? `编辑预警规则 · ${initial.ruleCode}` : "新增预警规则"}</h3>
+        <button aria-label="关闭" className="btn ghost sm" onClick={onClose} style={{ border: "none" }}>×</button>
+      </div>
       <div className="grid gap-2 text-[13px]">
-        <label>指标 / 细项 *（只能从已接入数据项选择）
+        <label>指标 / 细项 *
           <select className="w-full" value={form.indicator}
             onChange={(e) => setForm({ ...form, indicator: e.target.value })}>
-            <option value="">— 请选择（必填）—</option>
-            {indicators.map((i) => <option key={i.code} value={i.code}>{i.name}（{i.code}）</option>)}
-            {/* 历史规则保留原指标引用：字典中已移除的指标仍可回显 */}
-            {initial && !indicators.some((i) => i.code.toUpperCase() === initial.indicator.toUpperCase()) && (
-              <option value={initial.indicator}>{initial.indicator}（原指标，已不在字典）</option>
-            )}
+            <option value="">请选择已有数据项</option>
+            {/* 指标 / 细项显示已接入数据项名（N-AD02-01：与数据项 Tab 同源字典） */}
+            {indicators.map((i) => <option key={i.code} value={i.code}>{i.name}</option>)}
+            {histMissing && <option value={initial!.indicator}>{initial!.indicator}</option>}
           </select></label>
-        <label>规则类型 *
-          <select className="w-full" value={form.rule_type}
-            onChange={(e) => { const t = e.target.value; setForm({ ...form, rule_type: t }); setCond(defaultCondition(t)); }}>
-            {opts(Object.keys(RULE_TYPE_TXT))}</select></label>
-        {/* 触发条件（按类型结构化编辑） */}
-        {cond.kind === "threshold" && (
-          <div className="grid gap-1">
-            <span>阈值子条件（任一命中即触发）</span>
-            {cond.or.map((cl, k) => (
-              <div key={k} className="flex gap-2 items-center">
-                <select value={cl.op} onChange={(e) => {
-                  const or = [...cond.or]; or[k] = { ...cl, op: e.target.value }; setCond({ ...cond, or });
-                }}>{opts(["<", ">", "<=", ">="])}</select>
-                <input style={{ width: 110 }} type="number" value={cl.value} onChange={(e) => {
-                  const or = [...cond.or]; or[k] = { ...cl, value: Number(e.target.value) }; setCond({ ...cond, or });
-                }} />
-                {cond.or.length > 1 && (
-                  <button className="btn ghost sm" onClick={() => setCond({ ...cond, or: cond.or.filter((_, i) => i !== k) })}>移除</button>
-                )}
-              </div>
-            ))}
-            <div><button className="btn ghost sm" onClick={() => setCond({ ...cond, or: [...cond.or, { op: "<", value: 0 }] })}>+ 加一条「或」条件</button></div>
-          </div>
-        )}
-        {cond.kind === "streak" && (
-          <div className="flex gap-2 items-center">
-            <select value={cond.op} onChange={(e) => setCond({ ...cond, op: e.target.value })}>{opts(["<", ">", "<=", ">="])}</select>
-            {numInput("值", cond.value, (v) => setCond({ ...cond, value: v }))}
-            {numInput("连续期数", cond.n, (n) => setCond({ ...cond, n }))}
-          </div>
-        )}
-        {cond.kind === "flip" && <p className="foot-note">符号翻转：最近两期由负转正 / 由正转负，无需参数</p>}
-        {cond.kind === "cum_change" && (
-          <div className="flex gap-2 items-center">
-            {numInput("连续期数", cond.n, (n) => setCond({ ...cond, n }))}
-            {numInput("累计上行幅度 pct", cond.pct, (pct) => setCond({ ...cond, pct }))}
-          </div>
-        )}
-        {cond.kind === "decline" && (
-          <div className="flex gap-2 items-center">
-            {numInput("连续回落期数", cond.n, (n) => setCond({ ...cond, n }))}
-          </div>
-        )}
-        <label>级别 *
+        <label>规则类型
+          <select className="w-full" value={curTypeLabel}
+            onChange={(e) => changeType(e.target.value)}>
+            {typeOpts.map((o) => <option key={o.label} value={o.label}>{o.label}</option>)}
+          </select></label>
+        {/* 触发条件（效果图：单行文本输入框，* 必填；保存时解析为结构化 condition） */}
+        <label>触发条件 *
+          <input className="w-full" type="text" value={cond}
+            placeholder={COND_PLACEHOLDER[form.rule_type] ?? "如：连续 3 期 ≥ 50"}
+            onChange={(e) => setCond(e.target.value)} /></label>
+        <label>级别
           <select className="w-full" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}>
             {Object.entries(RULE_LEVEL_TXT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select></label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
-          启用（启停即时生效）
-        </label>
+        <label>启用
+          <select className="w-full" value={form.enabled ? "1" : "0"}
+            onChange={(e) => setForm({ ...form, enabled: e.target.value === "1" })}>
+            <option value="1">启用</option>
+            <option value="0">停用</option>
+          </select></label>
       </div>
+      {/* 底部固定隔离说明（效果图 alertRuleForm mtip，逐字对齐；新增时末尾追加编号说明） */}
+      <p className="mtip">
+        指标 / 细项仅可从已接入的数据项中选择；规则命中后只在宏观数据观察页生成提醒日志，不写回 macro_signal。
+        {!initial && "保存后自动分配新编号。"}
+      </p>
       {msg && <p className="foot-note" style={{ color: "var(--red)" }}>{msg}</p>}
       <div className="flex gap-2 justify-end mt-3">
         <button className="btn ghost" onClick={onClose}>取消</button>
