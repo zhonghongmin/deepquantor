@@ -24,6 +24,7 @@ htmlcov/
 # ── Node Web（services/web/）──────────────────────────────────────
 node_modules/
 .next/
+.next-build/
 tsconfig.tsbuildinfo
 out/
 .turbo/
