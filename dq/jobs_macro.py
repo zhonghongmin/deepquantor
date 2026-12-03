@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime as dt
 
 from .cli import JobContext, JobResult, register_job
+from .data.fetch_micro_real import job_macro_micro as macro_micro_real
 from .data.increment import incremental
 from .macro import MacroInput, run_macro
 
@@ -240,3 +241,4 @@ register_job("macro-monthly", macro_monthly)
 register_job("macro-indicators", macro_indicators)
 register_job("macro-aux", macro_aux)
 register_job("macro-valid", macro_valid)
+register_job("macro-micro-real", macro_micro_real)

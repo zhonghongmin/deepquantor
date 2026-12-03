@@ -20,7 +20,7 @@ const NAV: { group: string; items: { key: string; label: string; ic: string; inS
     items: [
       { key: "research", label: "投研与回测", ic: "📈", inScope: false },
       { key: "macro", label: "宏观数据", ic: "◎", inScope: true },
-      { key: "micro", label: "微观数据", ic: "⊞", inScope: false },
+      { key: "micro", label: "微观数据", ic: "⊞", inScope: true },
       { key: "strategy", label: "策略与因子", ic: "Σ", inScope: false },
       { key: "advice", label: "投资建议（对内）", ic: "❖", inScope: true },
     ],

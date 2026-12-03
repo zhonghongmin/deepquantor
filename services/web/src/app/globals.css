@@ -441,6 +441,88 @@ select, input[type="text"] {
 .md-items span { font-size: 11.5px; background: #f1f5fa; color: #33475b; padding: 3px 9px;
   border-radius: 6px; border: 1px solid #e3eaf2; }
 
+/* ================= P11 微观数据页（AD-12 · 对齐效果图 #micro） ================= */
+/* 走势卡（mt-* 类名/结构/色值对照效果图 mt-card；普通 CSS 避开 @apply 任意变体限制） */
+.mt-card { position: relative; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px;
+  transition: box-shadow .15s, transform .15s; }
+.mt-card:hover { box-shadow: 0 6px 18px rgba(10, 42, 78, .12); transform: translateY(-2px); }
+.mt-head { display: flex; align-items: flex-start; gap: 8px; }
+.mt-ic { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center;
+  justify-content: center; color: #fff; font-size: 12px; font-weight: 700; }
+.mt-title { flex: 1; min-width: 0; }
+.mt-title b { display: block; font-size: 13px; color: var(--navy); line-height: 1.35; }
+.mt-title small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+.mt-badge { flex: 0 0 auto; font-size: 10px; color: var(--amber); background: var(--amber-bg); border-radius: 5px;
+  padding: 2px 6px; font-weight: 600; white-space: nowrap; }
+.mt-now { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+.mt-now .v { font-size: 24px; font-weight: 700; color: var(--navy); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.mt-now .c { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mt-now .c.up { color: var(--red); }   /* A 股惯例：涨红跌绿 */
+.mt-now .c.dn { color: var(--green); }
+.mt-now .c.flat { color: var(--muted); }
+.mt-now .u { font-size: 11px; color: var(--muted2); }
+.mt-chart { width: 100%; height: 118px; display: block; background: #fbfcfe; border: 1px solid var(--line2); border-radius: 9px; }
+.mt-axis { display: flex; justify-content: space-between; font-size: 9px; color: var(--muted2);
+  font-variant-numeric: tabular-nums; margin-top: -4px; }
+.mt-legend { display: flex; flex-direction: column; gap: 4px; }
+.mt-lg { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 1.4; }
+.mt-lg i { width: 9px; height: 9px; border-radius: 2px; flex: 0 0 auto; }
+.mt-lg .n { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-lg .v { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.mt-lg .d { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 52px; text-align: right; }
+.mt-lg .d.up { color: var(--red); }
+.mt-lg .d.dn { color: var(--green); }
+.mt-lg .d.flat { color: var(--muted); }
+.mt-risk { display: flex; align-items: center; gap: 8px; font-size: 10px; color: var(--muted2); }
+.mt-risk-k { white-space: nowrap; }
+.mt-risk-bar { display: flex; gap: 3px; flex: 1; }
+.mt-risk-bar i { height: 6px; flex: 1; border-radius: 2px; opacity: .22; }
+.mt-risk-bar i.on { opacity: 1; }
+.mt-risk-v { font-weight: 700; white-space: nowrap; }
+.mt-note { font-size: 10px; color: var(--muted2); line-height: 1.5; border-top: 1px dashed var(--line); padding-top: 7px; }
+/* 四态覆盖层（对照效果图 mt-overlay：加载 spin / 空态 / 错误重试） */
+.mt-overlay { display: flex; position: absolute; inset: 0; z-index: 2; background: rgba(255, 255, 255, .94);
+  border-radius: 14px; align-items: center; justify-content: center; flex-direction: column; gap: 8px;
+  text-align: center; padding: 16px; }
+.mt-overlay .t { font-size: 12px; font-weight: 600; color: var(--navy); }
+.mt-overlay .s { font-size: 10.5px; color: var(--muted2); }
+.mt-overlay .retry { font-size: 11px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line);
+  background: #fff; color: var(--blue); cursor: pointer; }
+.mt-spin { width: 22px; height: 22px; border: 2px solid var(--line); border-top-color: var(--blue);
+  border-radius: 50%; animation: mtspin .8s linear infinite; }
+@keyframes mtspin { to { transform: rotate(360deg); } }
+/* 每卡两列：宽图承载单日 243 点 + hover 详情（A-AD12-02） */
+.mt-grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mt-grid2 .mt-card { padding: 15px 18px; gap: 10px; }
+.mt-grid2 .mt-now .v { font-size: 28px; }
+.mt-grid2 .mt-chart { height: 150px; cursor: crosshair; }
+.mt-grid2 .mt-legend { flex-direction: row; flex-wrap: wrap; gap: 8px 30px; }
+.mt-grid2 .mt-lg { flex: 1; min-width: 210px; }
+.mt-grid2 .mt-lg .d { min-width: 64px; }
+.mt-chart-wrap { position: relative; }
+.mt-cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--blue); opacity: .6;
+  pointer-events: none; display: none; z-index: 3; }
+.mt-tip { position: absolute; z-index: 5; display: none; pointer-events: none; background: #fff;
+  border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(10, 42, 78, .16); border-radius: 9px;
+  padding: 8px 10px; font-size: 11px; line-height: 1.65; min-width: 170px; }
+.mt-tip .d { font-weight: 700; color: var(--navy); padding-bottom: 5px; margin-bottom: 4px;
+  border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.mt-tip .r { display: flex; justify-content: space-between; gap: 14px; white-space: nowrap; }
+.mt-tip .r span { color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+.mt-tip .r i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.mt-tip .r b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .mt-grid2 { grid-template-columns: 1fr; } /* A-AD12-03：窄屏回退单列且卡片不重叠 */
+}
+@media (max-width: 560px) {
+  .mt-now .v { font-size: 22px; }
+  .mt-grid2 .mt-now .v { font-size: 24px; }
+  .mt-chart, .mt-grid2 .mt-chart { height: 130px; }
+  .mt-lg { font-size: 10.5px; }
+  .mt-grid2 .mt-lg { min-width: 100%; }
+}
+
 /* ② 命中日志（效果图 #macro JS 2141–2153 · .al-item.hit / .al-tag.warn）
  *   warn 级以琥珀色左边框 + 浅底高亮；级别令牌 warn=琥珀 / info=灰 / ref=蓝。 */
 .alert-log { display: flex; flex-direction: column; gap: 8px; }
