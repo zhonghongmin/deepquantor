@@ -46,7 +46,7 @@
 | 清单 | `assets/ASSET-MANIFEST.json`：30 项资产的 md5/size 基线；任何增删改必须同步更新清单 |
 | 资产范围 | 需求/设计/数据策略/DDL/决策登记/效果图/PPT/Spec/跟踪表/skill 备份/采集脚本 |
 | 旧网盘 | `dir_id=CEgKZcgndFHV` 停止写入，仅作历史留存；`doc_center_assets.json` 的 file_id 不再作为读取真值 |
-| 读写纪律 | 文档/Spec/tracking 一律直接读写本地 `assets/`；交付 = 代码 + 测试 + spec_lint + 回写 tracking + **git commit/push**，不再「上传网盘」 |
+| 读写纪律 | 文档/Spec/tracking 一律直接读写本地 `assets/`；交付 = 代码 + 测试 + compile_spec check（编译锁零漂移）+ 回写 tracking + **git commit/push**，不再「上传网盘」 |
 | skill 升级 | skill 变更重打 `dq-skills-backup.zip` 后同步更新清单并提交 git，不再上传网盘回验 md5 |
 
 冲突裁决以本节为准：`dq-dev-loop` / `dq-doc-manage` 中涉及 `tdrive_fetch.py` / `tdrive_push.py` / file_id 注册表的步骤，在有 git 仓库的场景下一律改走本地 `assets/`。

@@ -9,29 +9,24 @@
 
 ```
 deepquantor/
-├── spec/
-│   ├── invariants.yaml        # 不变量框架（禁用词 / 受控词 / 冲突对 / 计数规则）
-│   └── decisions.yaml         # 决议登记（当前仅 D-21 治理本体）
 ├── scripts/
-│   ├── spec_lint.py           # 一致性门禁（D-21）
+│   ├── compile_spec.py        # 编译锁 check / bind-md5 / doc-sync 闸门
 │   ├── restore-git-credential.sh  # Deploy Key 恢复（幂等）
 │   └── push-github.sh         # 推送回验
-├── assets/                    # 唯一真值：30 项项目资产（需求/设计/DDL/Spec/tracking/skill 备份）
-│   ├── ASSET-MANIFEST.json    # 资产清单 + md5/size 基线
-│   ├── specs/                 # 3 份当期 Spec（md + spec.yaml）
-│   └── tracking/              # 全量跟踪表 + 3 张当期表
-└── .github/workflows/ci.yml   # CI：仅保留 spec_lint 门禁
+└── assets/                    # 唯一真值：30 项项目资产（需求/设计/DDL/Spec/tracking/skill 备份）
+    ├── ASSET-MANIFEST.json    # 资产清单 + md5/size 基线
+    ├── specs/                 # 3 份当期 Spec（md + spec.yaml）
+    └── tracking/              # 全量跟踪表 + 3 张当期表
 ```
-
-受检文件登记 `files: []` 与结构断言 `structure_assertions: []` 当前为空——本地重建代码时须按 `spec_lint` 纪律同步登记，否则判为「无主漂移」。
 
 ## 门禁
 
 ```bash
-python scripts/spec_lint.py --spec spec/ --root .   # 一致性门禁（唯一在跑的门禁）
+python scripts/compile_spec.py check <spec.md> <spec.yaml>                    # 编译锁零漂移
+python scripts/compile_spec.py doc-sync <需求文档.md> <spec.md> <spec.yaml>    # 需求 → Spec 同步
 ```
 
-`pytest` / `ruff` / `vitest` / `tsc` / 迁移回滚配对等门禁待本地代码重建后恢复（见 `dq-deploy-skill` 的 `git-workflow.md` §4）。
+`pytest` / `ruff` / `vitest` / `tsc` / 迁移回滚配对等门禁待本地代码重建后恢复（见 `dq-deploy-skill` 的 `git-workflow.md` §4）。2026-12-05 已清除空转的 `spec/` + `spec_lint.py` + CI 门禁（扫描路径不存在、受检登记为空，门禁恒通过）；旧版可从 git 历史找回。
 
 ## 凭据
 

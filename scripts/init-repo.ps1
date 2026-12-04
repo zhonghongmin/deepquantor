@@ -142,7 +142,7 @@ if (-not $SkipInitialCommit) {
 
 - Python CLI（dq 包）+ Node Web 双层目录结构
 - spec/ 单一事实源、deploy/ 部署侧、migrations/ 迁移目录
-- CI 门禁：spec_lint + pytest + Vitest + 迁移回滚配对检查
+- CI 门禁：pytest + Vitest + 迁移回滚配对检查（代码重建后恢复）
 - .env 不入库（NFR-07）" 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) { Write-Err "首次提交失败"; Pop-Location; exit 1 }
         Write-Ok "首次提交完成"

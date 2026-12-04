@@ -3,7 +3,7 @@
 
 背景：Spec MD 是唯一真源，spec.yaml 是其机器编译物（meta.source_md5 = MD 的 md5）。
 2026-12-02 曾发生「需求文档改了、Spec 没跟」的链路断裂：现有门禁只校验
-spec↔代码（spec_lint）与 spec MD↔yaml（md5 锁），**需求文档→Spec 方向无校验**。
+spec MD↔yaml（md5 锁），**需求文档→Spec 方向无校验**。
 本工具补齐两个方向：
 
   1. check     编译锁 check（yaml→MD 反查 + 结构校验）
