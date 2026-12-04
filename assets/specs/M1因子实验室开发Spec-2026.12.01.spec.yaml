@@ -1,0 +1,106 @@
+# 由 compile_spec.py 从 Spec MD 确定性编译，非手写真源
+meta:
+  spec_source: M1因子实验室开发Spec-2026.12.01.md
+  source_md5: 7ffb76b4f7eac4b4195734aeb558402b
+  compiler: compile_spec.py v1.0
+  classification: heuristic_v1
+traceability:
+  tracking_sheet: M1因子实验室开发-2026.12.01
+  kou_jing_yuan: null
+  decision_id: []
+gates:
+  dev_entry: []
+  stack_lock: []
+  layers: []
+  coverage:
+    line: 80
+    branch: 80
+    scope: input_domain
+  no_skip: true
+  effective_gate:
+    enabled: true
+    runner: verify/effective_gate.sh
+    evidence: .dev-loop/gate_evidence.json
+    min_failed_clauses: 8
+    import_assert: true
+input_domain: []
+acceptance:
+- id: A-FA01-01
+  source: '### 4.1 FA-01~FA-08 验收映射'
+  given: 单测
+  when: IC 误差 ≤ 1e-6、IR 同值；`neutralize` 关相关系数 = 1、开行业均值相关 ≤ 0.05
+  then:
+  - op: count_eq
+    target: 关相关系
+    value: 1
+  raw: IC 误差 ≤ 1e-6、IR 同值；`neutralize` 关相关系数 = 1、开行业均值相关 ≤ 0.05
+  decision_id: 需求 §5.5.2
+- id: A-FA02-01
+  source: '### 4.1 FA-01~FA-08 验收映射'
+  given: 单测
+  when: 六项判据任一不达标 → `pass=false` 并写 `reject_reason` 标明判据项；全达标进入合成入参；阈值从 `config` 读取
+  then:
+  - op: assert_text
+    value: 六项判据任一不达标 → `pass=false` 并写 `reject_reason` 标明判据项；全达标进入合成入参；阈值从 `config` 读取
+  raw: 六项判据任一不达标 → `pass=false` 并写 `reject_reason` 标明判据项；全达标进入合成入参；阈值从 `config` 读取
+  decision_id: 需求 §5.5.2
+- id: A-FA03-01
+  source: '### 4.1 FA-01~FA-08 验收映射'
+  given: 单测
+  when: 相关系数 0.9 双因子正交后 corr 绝对值 ≤ 0.1；输出正交前后 IC 对比
+  then:
+  - op: assert_text
+    value: 相关系数 0.9 双因子正交后 corr 绝对值 ≤ 0.1；输出正交前后 IC 对比
+  raw: 相关系数 0.9 双因子正交后 corr 绝对值 ≤ 0.1；输出正交前后 IC 对比
+  decision_id: 需求 §5.5.2
+- id: A-FA04-01
+  source: '### 4.1 FA-01~FA-08 验收映射'
+  given: 单测
+  when: ≥5 种加权各 1 例：权重和 = 1（容差 1e-9）、无负权重；重跑逐位一致
+  then:
+  - op: assert_text
+    value: ≥5 种加权各 1 例：权重和 = 1（容差 1e-9）、无负权重；重跑逐位一致
+  raw: ≥5 种加权各 1 例：权重和 = 1（容差 1e-9）、无负权重；重跑逐位一致
+  decision_id: 需求 §5.5.2
+- id: A-FA05-01
+  source: '### 4.1 FA-01~FA-08 验收映射'
+  given: 单测
+  when: 同版本重算哈希一致；回滚哈希与该版本快照一致
+  then:
+  - op: assert_text
+    value: 同版本重算哈希一致；回滚哈希与该版本快照一致
+  raw: 同版本重算哈希一致；回滚哈希与该版本快照一致
+  decision_id: 需求 §5.5.2
+- id: A-FA06-01
+  source: '### 4.1 FA-01~FA-08 验收映射'
+  given: 集成
+  when: 报告判据值与 FA-01 落库差集为空；导出行数 = 当期因子数；证伪样本可见
+  then:
+  - op: assert_text
+    value: 报告判据值与 FA-01 落库差集为空；导出行数 = 当期因子数；证伪样本可见
+  raw: 报告判据值与 FA-01 落库差集为空；导出行数 = 当期因子数；证伪样本可见
+  decision_id: 需求 §5.5.2
+- id: A-FA07-01
+  source: '### 4.1 FA-01~FA-08 验收映射'
+  given: 单测
+  when: 代码 `compile()` 通过、试算向量长度 = universe 标的数；错误 → `rejected`
+  then:
+  - op: assert_text
+    value: 代码 `compile()` 通过、试算向量长度 = universe 标的数；错误 → `rejected`
+  raw: 代码 `compile()` 通过、试算向量长度 = universe 标的数；错误 → `rejected`
+  decision_id: 需求 §5.5.2
+- id: A-FA08-01
+  source: '### 4.1 FA-01~FA-08 验收映射'
+  given: 集成
+  when: 合成前断言无未审批因子；审批入库留痕 AD-07；回滚哈希恢复上版
+  then:
+  - op: assert_text
+    value: 合成前断言无未审批因子；审批入库留痕 AD-07；回滚哈希恢复上版
+  raw: 合成前断言无未审批因子；审批入库留痕 AD-07；回滚哈希恢复上版
+  decision_id: 需求 §5.5.2
+negative: []
+observe: []
+forbidden: []
+state:
+  runtime: .dev-loop/state.json
+  sheet: M1因子实验室开发-2026.12.01

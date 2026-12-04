@@ -1,0 +1,2 @@
+# 资产按原始字节入库/检出，保证 ASSET-MANIFEST.json 的 md5 在任意平台可复验
+assets/** -text -diff binary

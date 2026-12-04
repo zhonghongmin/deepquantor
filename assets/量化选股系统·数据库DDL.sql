@@ -580,6 +580,20 @@ CREATE TABLE task.run_log (
     created_at      TIMESTAMPTZ      NOT NULL DEFAULT now(),  -- 记录时间
     PRIMARY KEY (id)
 );
+CREATE TABLE task.risk_tier_config (
+    metric_key      VARCHAR(24)      NOT NULL,  -- 指标键：buffett / fin_lev / deal_lev / erp
+    name            VARCHAR(40)      NOT NULL,  -- 指标显示名
+    direction       VARCHAR(8)       NOT NULL,  -- high 值越高风险越高 / low 值越低风险越高
+    exp_text        VARCHAR(120),  -- 经验阈值文本
+    exp_tier        VARCHAR(8)       NOT NULL,  -- 经验档 极低/低/中/高/极高
+    pct_tier        VARCHAR(8)       NOT NULL,  -- 分位档 极低/低/中/高/极高
+    cuts            JSONB            NOT NULL,  -- 4 个切点，按指标值升序
+    enabled         BOOLEAN          NOT NULL DEFAULT true,  -- 启用
+    updated_by      VARCHAR(40),  -- 最后修改人
+    updated_at      TIMESTAMPTZ      NOT NULL DEFAULT now(),
+    PRIMARY KEY (metric_key)
+);
+COMMENT ON TABLE task.risk_tier_config IS '风险分档配置（AD-02⑤/R-AD-18）；结论档由经验档与分位档取更保守者服务端计算，不落库';
 CREATE TABLE task.schedule_config (
     task_code       VARCHAR(40)      NOT NULL,  -- 任务标识，主键
     cron_expr       VARCHAR(64)      NOT NULL DEFAULT '0 2 * * *',  -- 系统侧默认 cron 基线（日频 0 2 * * *；宏观月频窗口 0 2 10-20 * *）；实际执行以 WorkBuddy 自动化任务为准（task.job_def）

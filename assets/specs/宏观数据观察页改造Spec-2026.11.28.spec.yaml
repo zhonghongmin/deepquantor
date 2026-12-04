@@ -1,11 +1,11 @@
 # 由 compile_spec.py 从 Spec MD 确定性编译，非手写真源
 meta:
   spec_source: 宏观数据观察页改造Spec-2026.11.28.md
-  source_md5: 5680b8fbe4cd6a374735aff540dbd7b6
+  source_md5: 7a54df0090dc78d425711c6899857280
   compiler: compile_spec.py v1.0
   classification: heuristic_v1
 traceability:
-  tracking_sheet: 宏观策略-2026.11.28
+  tracking_sheet: 宏观数据观察页改造-2026.11.28
   kou_jing_yuan: 《需求文档》§5.9.3 P10（两区稿）、§5.2.3（修订）、§5.2.4 R-AD-17；《数据策略总文档》§1.2 ④、§1.15、§1.16；布局以《管理端效果图》`#macro` / `#datamgmt`
     锚点为唯一载体。本 Spec 只做开发拆解与验收，不复制口径；冲突以口径源为准。
   decision_id: []
@@ -59,7 +59,7 @@ gates:
     enabled: true
     runner: verify/effective_gate.sh
     evidence: .dev-loop/gate_evidence.json
-    min_failed_clauses: 39
+    min_failed_clauses: 41
     import_assert: true
   dod:
   - G1~G3 文档同步完成并渲染发布。
@@ -233,7 +233,7 @@ acceptance:
   - op: assert_text
     value: 细项清单完整：4 卡辅助细项与 6 项验证层细项按需求文档 §5.9.3 清单逐项出现，缺 1 项即失败
   raw: 细项清单完整：4 卡辅助细项与 6 项验证层细项按需求文档 §5.9.3 清单逐项出现，缺 1 项即失败
-  decision_id: D-19
+  decision_id: D-19 / R-AD-18
 - id: A-AD13-08
   source: '### 4.2 AD-13 数据支撑区'
   given: 六项明细表
@@ -242,7 +242,7 @@ acceptance:
   - op: assert_text
     value: 每细项近 6 期数值齐备（数据不足按实际期并标注，禁止无说明截断）
   raw: 每细项近 6 期数值齐备（数据不足按实际期并标注，禁止无说明截断）
-  decision_id: D-19
+  decision_id: D-19 / R-AD-18
 - id: A-AD13-09
   source: '### 4.2 AD-13 数据支撑区'
   given: 六项明细表
@@ -251,7 +251,7 @@ acceptance:
   - op: assert_text
     value: 卡片发布时点齐备且置于标题右侧；口径来源 nbs_esdata / pbc_afre_stock / customs 与三部门映射由采集侧按《数据策略总文档》维护，不在卡片展示
   raw: 卡片发布时点齐备且置于标题右侧；口径来源 nbs_esdata / pbc_afre_stock / customs 与三部门映射由采集侧按《数据策略总文档》维护，不在卡片展示
-  decision_id: D-19
+  decision_id: D-19 / R-AD-18
 - id: A-AD13-05
   source: '### 4.2 AD-13 数据支撑区'
   given: 六项明细表
@@ -260,7 +260,7 @@ acceptance:
   - op: assert_text
     value: 仅换源确认无数据的细项允许标缺口并注明来源；以「待发布」长期占位替代已接入细项即失败
   raw: 仅换源确认无数据的细项允许标缺口并注明来源；以「待发布」长期占位替代已接入细项即失败
-  decision_id: D-19
+  decision_id: D-19 / R-AD-18
 - id: A-AD13-06
   source: '### 4.2 AD-13 数据支撑区'
   given: 走势防造假
@@ -274,6 +274,30 @@ acceptance:
     value: 0
   raw: 方向以箭头呈现且变化量文案 节点数 = 0
   decision_id: D-19
+- id: A-AD13-10
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 同比口径统一
+  when: 每卡标题行含口径徽标且取值与需求文档 §5.9.3 口径表一致
+  then:
+  - op: assert_text
+    value: 每卡标题行含口径徽标且取值与需求文档 §5.9.3 口径表一致
+  raw: 每卡标题行含口径徽标且取值与需求文档 §5.9.3 口径表一致
+  decision_id: D-19 / R-AD-18
+- id: A-AD13-11
+  source: '### 4.2 AD-13 数据支撑区'
+  given: 同比口径统一
+  when: 同卡内当月 / 累计混用 出现数 = 0
+  then:
+  - op: count_eq
+    target: 出现
+    value: 0
+  - op: occurrence_eq
+    value: 0
+  - op: occurrence_eq
+    target: 累计混用
+    value: 0
+  raw: 同卡内当月 / 累计混用 出现数 = 0
+  decision_id: D-19 / R-AD-18
 - id: A-AD14-01
   source: '### 4.3 AD-14 指标监控预警命中日志区'
   given: 命中日志只读
@@ -442,7 +466,7 @@ negative:
     target: 节点
     value: 0
   raw: 卡片内「来源」字样 节点数 = 0；发布时点位于卡片标题行而非卡片底部独立行
-  decision_id: D-19
+  decision_id: D-19 / R-AD-18
 - id: N-AD13-04
   source: '### 4.2 AD-13 数据支撑区'
   given: 只读隔离
@@ -525,4 +549,4 @@ forbidden:
   shape: '`#advice` 的周期与配置产出不受本页改造影响'
 state:
   runtime: .dev-loop/state.json
-  sheet: 宏观策略-2026.11.28
+  sheet: 宏观数据观察页改造-2026.11.28

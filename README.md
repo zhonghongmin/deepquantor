@@ -2,8 +2,8 @@
 
 代码基座（git 管理）。**当前为治理空壳**：早期生成的代码（宏观引擎 / 前端骨架 / 同步脚本）口径过期、与项目资产文档不一致，已于 2026-11-18 清除。开发在本地基座 `D:\develop\deepquantor` 接续，不在沙箱进行（决策 E-07）。
 
-> 真值边界：**文档与需求状态 → 项目资产（网盘 `CEgKZcgndFHV`）**；代码 → 本地基座。同一事实只写一处，不互相镜像。
-> 一切以项目资产文档为准；本仓库 README 与 `docs/` 下的历史操作记录仅供参考，与项目资产冲突时以项目资产为准。
+> **真值边界（2026-12-05 起）**：**文档 / Spec / 跟踪表 / 需求状态 → 本仓库 `assets/`（git 托管，唯一真值）**；代码亦在本仓库。同一事实只写一处，不互相镜像。
+> 原网盘项目资产（`dir_id=CEgKZcgndFHV`）停止写入，仅作历史留存；读写一律走本地 `assets/`，变更同步更新 `ASSET-MANIFEST.json` 并提交 git。历史 `docs/` 与仓库根 `specs/` 已清理（内容以 `assets/` 为准，旧版可从 git 历史找回）。
 
 ## 当前保留内容
 
@@ -16,7 +16,10 @@ deepquantor/
 │   ├── spec_lint.py           # 一致性门禁（D-21）
 │   ├── restore-git-credential.sh  # Deploy Key 恢复（幂等）
 │   └── push-github.sh         # 推送回验
-├── docs/                      # 历史操作记录（可能过期，以项目资产为准）
+├── assets/                    # 唯一真值：30 项项目资产（需求/设计/DDL/Spec/tracking/skill 备份）
+│   ├── ASSET-MANIFEST.json    # 资产清单 + md5/size 基线
+│   ├── specs/                 # 3 份当期 Spec（md + spec.yaml）
+│   └── tracking/              # 全量跟踪表 + 3 张当期表
 └── .github/workflows/ci.yml   # CI：仅保留 spec_lint 门禁
 ```
 
@@ -45,6 +48,6 @@ bash scripts/restore-git-credential.sh <download_url>
 
 Conventional Commits；分支 `feature/<需求ID>-<简述>`，需求 ID 取自《需求与Bug追踪》；文档与代码同 PR；推送后回验 SHA。细则见 `dq-deploy-skill` 的 `references/git-workflow.md`。
 
-## 相关文档（唯一真值，项目资产，不在本仓库）
+## 相关文档（唯一真值，已入库 `assets/`）
 
-《需求文档》/《需求与Bug追踪》/《决策登记》/《系统设计总文档》/《数据策略总文档》/《数据库设计文档》/《数据库DDL.sql》/《环境与初始化文档》
+《需求文档》/《决策登记》/《系统设计总文档》/《数据策略总文档》/《数据库设计文档》/《数据库DDL.sql》/《环境与初始化文档》/《产品总览》/ 效果图 / 路演PPT / `specs/` / `tracking/`。清单与 md5 见 `assets/ASSET-MANIFEST.json`。

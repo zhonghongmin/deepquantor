@@ -1,0 +1,510 @@
+# 由 compile_spec.py 从 Spec MD 确定性编译，非手写真源
+meta:
+  spec_source: 微观数据页开发Spec-2026.12.03.md
+  source_md5: dfabb204f7cfd25329fa6dadf2b6e442
+  compiler: compile_spec.py v1.0
+  classification: heuristic_v1
+traceability:
+  tracking_sheet: 微观数据页开发-2026.12.03
+  kou_jing_yuan: 《需求文档》§5.9.3 P11、§5.9.2 AD-12、§5.9.1 R-AD-16、§5.2.4 AD-02⑤ 风险分档配置；《数据策略总文档》§3.2.3 五类观测口径（含全市场拥挤度/成交集中度）、§3.2.3.1
+    风控过滤维度与综合风险系数、近 10 年 5 档双轨校准；《系统设计总文档》§3.7 风险分档配置契约。页面布局以《管理端效果图》`#micro` / `#datamgmt` 锚点为唯一载体。本 Spec 只做开发拆解与验收，不复制口径；冲突以口径源为准。
+  decision_id: []
+gates:
+  dev_entry:
+  - id: G1
+    item: 《需求文档》P11 与 AD-12 观察区口径合入主文档
+    status: 已合入
+    consequence: 未合入不得开工
+  - id: G2
+    item: 《数据策略总文档》§3.2.3 五类口径、§3.2.3.1 风控过滤维度与叠加系数同步
+    status: 已同步
+    consequence: 未同步不得开工
+  - id: G3
+    item: 《管理端效果图》`#micro` 四卡两列与 hover 定稿
+    status: 已定稿
+    consequence: 页面开发以新效果图为基线
+  - id: G4
+    item: 5 类日频真实序列落库且近 1 年约 243 个交易日齐备（含全市场拥挤度，已用 AD 真实成交额补齐并定档「高」）
+    status: 已就绪
+    consequence: 缺口按空态展示，不补零不外推
+  - id: G5
+    item: 风险分档默认值与 `risk_tier_config` 表结构齐备
+    status: 待核对
+    consequence: 缺表阻塞标尺联动验收
+  stack_lock:
+  - layer: 展示
+    tech: Node.js + Next.js + Tailwind
+    landing: 本地 `#micro` 路由，只读消费已落库结论
+  - layer: 数据
+    tech: PostgreSQL 本地单库 + Redis 缓存
+    landing: 日频序列只读；`risk_tier` 配置只读展示
+  - layer: 采集
+    tech: Python `fetch_micro_real.py`
+    landing: 5 类真实日频序列与分量（含全市场拥挤度/成交集中度），交易所与公开数据源
+  layers:
+  - level: 单测
+    requirement: 每条目参数化加反例断言，AD-12 与 MI-07 覆盖 §4 全部验收行
+  - level: 契约
+    requirement: 五类字段白名单（含 `crowd_conc` / `topn_amount` / `all_amount`）、`risk_agg` 叠加参数字段、243 点核对、缺数空态、宏观隔离反例
+  - level: 前端
+    requirement: 五卡布局、hover 浮层、四态、标尺 5 段、② 区取消结构断言
+  - level: 门禁
+    requirement: 提交前 `spec_lint` 加 pytest 加 ruff 加 vitest 加 tsc 全绿，覆盖率 ≥ 80%；门禁红不得提交
+  coverage:
+    line: 80
+    branch: 80
+    scope: input_domain
+  no_skip: true
+  effective_gate:
+    enabled: true
+    runner: verify/effective_gate.sh
+    evidence: .dev-loop/gate_evidence.json
+    min_failed_clauses: 38
+    import_assert: true
+  dod:
+  - G1~G4 文档与数据同步完成并渲染发布。
+  - AD-12 与 MI-07 逐条通过 §4 验收行，测试与实现同 PR。
+  - 观察区五卡布局、hover 当日数据、四态齐备，近 1 年约 243 点核对一致；② 下钻区节点数 = 0。
+  - 五类口径与分量逐字段对齐契约（含全市场拥挤度），缺数空态不补零不外推，宏观字段出现数 = 0。
+  - 双轨标尺、综合风控仪表与叠加参数联动只读，联动前后 `macro_signal` 快照全等。
+  - 全部门禁绿，无跳过用例。
+input_domain:
+- id: IN-01
+  name: 五类序列
+  shape: '`buffett` / `fin_lev` / `deal_lev` / `erp` / `crowd_conc` 各含日频主值与分量；`crowd_conc` = Top-N 行业成交额 ÷ 全市场成交额，N 可配'
+  maps_to: []
+- id: IN-02
+  name: 窗口点数
+  shape: 近 1 年返回约 243 个交易日点，每交易日一个点
+  maps_to: []
+- id: IN-03
+  name: 缺数处理
+  shape: 缺数据展示空态与数据时点，数值位留空不填 0、不外推
+  maps_to: []
+- id: IN-04
+  name: 隔离铁律
+  shape: 页面不出现 `equity_weight` / `asset_alloc` / `weight` 字段
+  maps_to: []
+- id: IN-05
+  name: 零写回
+  shape: 打开或刷新前后 `macro_signal` 快照逐字段全等
+  maps_to: []
+- id: IN-06
+  name: 风险标尺
+  shape: '`risk_tier` 含 `level` / `expTier` / `pctTier` / `ranges`，结论档取更保守者；5 卡各有 1 条，`crowd_conc` 已定档「高」，缺数时标尺置灰不臆造档位'
+  maps_to: []
+- id: IN-07
+  name: 综合风控仪表
+  shape: 观察区顶部按触发档位维度数叠加：综合系数 = `base` + 触发项数 × `step`，`base` / `step` / `trigger` / `on` 由 `#datamgmt` 可配；只读展示，不出仓位
+  maps_to: []
+- id: IN-08
+  name: 配置联动
+  shape: 编辑配置后 `#micro` 标尺与脚注同步刷新，不写 `macro_signal`
+  maps_to: []
+acceptance:
+- id: A-AD12-01
+  source: '### 4.1 AD-12 页首观察区'
+  given: 五卡布局
+  when: 观察区走势卡 出现数 = 5（含全市场拥挤度卡）
+  then:
+  - op: count_eq
+    target: 出现
+    value: 5
+  - op: occurrence_eq
+    value: 5
+  - op: occurrence_eq
+    target: 观察区走势卡
+    value: 5
+  raw: 观察区走势卡 出现数 = 5（含全市场拥挤度卡）
+  decision_id: D-25
+- id: A-AD12-02
+  source: '### 4.1 AD-12 页首观察区'
+  given: 五卡布局
+  when: 每行卡片数 = 2，第 5 卡独占 1 行
+  then:
+  - op: count_eq
+    target: 每行卡片
+    value: 2
+  raw: 每行卡片数 = 2，第 5 卡独占 1 行
+  decision_id: D-25
+- id: A-AD12-03
+  source: '### 4.1 AD-12 页首观察区'
+  given: 五卡布局
+  when: ≤900px 时每行卡片数 = 1
+  then:
+  - op: count_eq
+    target: 时每行卡片
+    value: 1
+  raw: ≤900px 时每行卡片数 = 1
+  decision_id: D-25
+- id: A-AD12-04
+  source: '### 4.1 AD-12 页首观察区'
+  given: 日频走势
+  when: 近 1 年走势卡 点数 = 243，容差 ±2
+  then:
+  - op: count_eq
+    target: 点
+    value: 243
+  raw: 近 1 年走势卡 点数 = 243，容差 ±2
+  decision_id: D-25
+- id: A-AD12-05
+  source: '### 4.1 AD-12 页首观察区'
+  given: 日频走势
+  when: 数据点数与交易日数逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 数据点数与交易日数逐字段全等
+  decision_id: D-25
+- id: A-AD12-06
+  source: '### 4.1 AD-12 页首观察区'
+  given: hover 交互
+  when: 鼠标移入折线显示当日竖线与浮层
+  then:
+  - op: assert_text
+    value: 鼠标移入折线显示当日竖线与浮层
+  raw: 鼠标移入折线显示当日竖线与浮层
+  decision_id: D-25
+- id: A-AD12-07
+  source: '### 4.1 AD-12 页首观察区'
+  given: hover 交互
+  when: 浮层列出日期与主值及分量当日真实值
+  then:
+  - op: assert_text
+    value: 浮层列出日期与主值及分量当日真实值
+  raw: 浮层列出日期与主值及分量当日真实值
+  decision_id: D-25
+- id: A-AD12-08
+  source: '### 4.1 AD-12 页首观察区'
+  given: 巴菲特口径
+  when: 分子含沪北深三所全部 A 股市值
+  then:
+  - op: assert_text
+    value: 分子含沪北深三所全部 A 股市值
+  raw: 分子含沪北深三所全部 A 股市值
+  decision_id: D-25
+- id: A-AD12-09
+  source: '### 4.1 AD-12 页首观察区'
+  given: 巴菲特口径
+  when: 分母取滚动 12 个月名义 GDP，等于 4 个单季之和
+  then:
+  - op: assert_text
+    value: 分母取滚动 12 个月名义 GDP，等于 4 个单季之和
+  raw: 分母取滚动 12 个月名义 GDP，等于 4 个单季之和
+  decision_id: D-25
+- id: A-AD12-10
+  source: '### 4.1 AD-12 页首观察区'
+  given: 成交杠杆率
+  when: 分母取成交金额
+  then:
+  - op: assert_text
+    value: 分母取成交金额
+  raw: 分母取成交金额
+  decision_id: D-25
+- id: A-AD12-11
+  source: '### 4.1 AD-12 页首观察区'
+  given: 风险标尺
+  when: 色条数 = 5，高亮段数 = 1
+  then:
+  - op: count_eq
+    target: 色条
+    value: 5
+  raw: 色条数 = 5，高亮段数 = 1
+  decision_id: D-25
+- id: A-AD12-12
+  source: '### 4.1 AD-12 页首观察区'
+  given: 风险标尺
+  when: hover 显示经验档、分位档与 5 档区间
+  then:
+  - op: assert_text
+    value: hover 显示经验档、分位档与 5 档区间
+  raw: hover 显示经验档、分位档与 5 档区间
+  decision_id: D-25
+- id: A-AD12-13
+  source: '### 4.1 AD-12 页首观察区'
+  given: 四态
+  when: 四态 UI 快照数 = 4
+  then:
+  - op: count_eq
+    target: 快照
+    value: 4
+  raw: 四态 UI 快照数 = 4
+  decision_id: D-25
+- id: A-AD12-14
+  source: '### 4.1 AD-12 页首观察区'
+  given: 全市场拥挤度
+  when: 拥挤度卡主值 = Top-N 行业成交额 ÷ 全市场成交额，N 默认 5 可配
+  then:
+  - op: assert_text
+    value: 拥挤度卡主值 = Top-N 行业成交额 ÷ 全市场成交额，N 默认 5 可配
+  raw: 拥挤度卡主值 = Top-N 行业成交额 ÷ 全市场成交额，N 默认 5 可配
+  decision_id: D-25
+- id: A-AD12-15
+  source: '### 4.1 AD-12 页首观察区'
+  given: 全市场拥挤度标尺
+  when: 色条数 = 5，高亮档位显示「高」
+  then:
+  - op: text_eq
+    value: 高
+  - op: count_eq
+    target: 色条
+    value: 5
+  raw: 色条数 = 5，高亮档位显示「高」
+  decision_id: D-25
+- id: A-AD12-16
+  source: '### 4.1 AD-12 页首观察区'
+  given: ②区取消
+  when: '`#micro` 内候选个股 / ETF 下钻区节点数 = 0'
+  then:
+  - op: count_eq
+    target: 下钻区
+    value: 0
+  - op: count_eq
+    target: 下钻区节点
+    value: 0
+  raw: '`#micro` 内候选个股 / ETF 下钻区节点数 = 0'
+  decision_id: D-25
+- id: A-AD12-17
+  source: '### 4.1 AD-12 页首观察区'
+  given: 综合风控仪表
+  when: 观察区仪表展示 5 项维度结论档与触发状态，项数 = 5
+  then:
+  - op: count_eq
+    target: 项维度结论档与触发状态，项
+    value: 5
+  raw: 观察区仪表展示 5 项维度结论档与触发状态，项数 = 5
+  decision_id: D-25
+- id: A-AD12-18
+  source: '### 4.1 AD-12 页首观察区'
+  given: 叠加系数
+  when: 综合系数文本与配置计算值逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 综合系数文本与配置计算值逐字段全等
+  decision_id: D-25
+- id: A-AD12-19
+  source: '### 4.1 AD-12 页首观察区'
+  given: 风控过滤定位
+  when: 仓位/目标占比/信号写入 任一出现即失败
+  then:
+  - op: forbidden_pattern
+    values:
+    - 仓位
+    - 目标占比
+    - 信号写入
+  raw: 仓位/目标占比/信号写入 任一出现即失败
+  decision_id: D-25
+- id: A-MI07-01
+  source: '### 4.2 MI-07 微观数据页数据供给'
+  given: 序列供给
+  when: 观测序列数 = 5，拥挤度点数 = 243
+  then:
+  - op: count_eq
+    target: 观测序列
+    value: 5
+  raw: 观测序列数 = 5，拥挤度点数 = 243
+  decision_id: D-25
+- id: A-MI07-02
+  source: '### 4.2 MI-07 微观数据页数据供给'
+  given: 分量供给
+  when: 分量字段名与契约逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 分量字段名与契约逐字段全等
+  decision_id: D-25
+- id: A-MI07-03
+  source: '### 4.2 MI-07 微观数据页数据供给'
+  given: 数据时点
+  when: 每序列含 `data_as_of` 且不等于 `now()`
+  then:
+  - op: text_contains
+    value: data_as_of
+  raw: 每序列含 `data_as_of` 且不等于 `now()`
+  decision_id: D-25
+- id: A-MI07-04
+  source: '### 4.2 MI-07 微观数据页数据供给'
+  given: 降级标注
+  when: 降级项含「degraded_dims」
+  then:
+  - op: text_contains
+    value: degraded_dims
+  raw: 降级项含「degraded_dims」
+  decision_id: D-25
+- id: A-MI07-05
+  source: '### 4.2 MI-07 微观数据页数据供给'
+  given: 期次核对
+  when: 页面期次与库内逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 页面期次与库内逐字段全等
+  decision_id: D-25
+- id: A-MI07-06
+  source: '### 4.2 MI-07 微观数据页数据供给'
+  given: 拥挤度分量
+  when: 拥挤度分量数 = 2，分量字段名与契约逐字段全等
+  then:
+  - op: snapshot_equal
+  - op: count_eq
+    target: 拥挤度分量
+    value: 2
+  raw: 拥挤度分量数 = 2，分量字段名与契约逐字段全等
+  decision_id: D-25
+- id: A-RISK-01
+  source: '### 4.3 AD-12 风险分档联动'
+  given: 标尺渲染
+  when: 标尺档位与 risk_tier.level 逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 标尺档位与 risk_tier.level 逐字段全等
+  decision_id: D-25
+- id: A-RISK-02
+  source: '### 4.3 AD-12 风险分档联动'
+  given: 配置联动
+  when: 编辑风险配置后标尺与脚注同步刷新
+  then:
+  - op: assert_text
+    value: 编辑风险配置后标尺与脚注同步刷新
+  raw: 编辑风险配置后标尺与脚注同步刷新
+  decision_id: D-25
+- id: A-RISK-03
+  source: '### 4.3 AD-12 风险分档联动'
+  given: 恢复默认
+  when: 恢复默认后 5 项标尺档位与出厂档位逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 恢复默认后 5 项标尺档位与出厂档位逐字段全等
+  decision_id: D-25
+- id: A-RISK-04
+  source: '### 4.3 AD-12 风险分档联动'
+  given: 叠加参数可配
+  when: 仪表系数与配置计算值逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 仪表系数与配置计算值逐字段全等
+  decision_id: D-25
+- id: A-RISK-05
+  source: '### 4.3 AD-12 风险分档联动'
+  given: 叠加停用
+  when: 系数节点数 = 0，显示「未启用」
+  then:
+  - op: text_eq
+    value: 未启用
+  - op: count_eq
+    target: 系数
+    value: 0
+  - op: count_eq
+    target: 系数节点
+    value: 0
+  raw: 系数节点数 = 0，显示「未启用」
+  decision_id: D-25
+- id: A-RISK-06
+  source: '### 4.3 AD-12 风险分档联动'
+  given: 风控卡响应式
+  when: ≤560px 时风控维度卡列数 = 2，第 5 卡跨列展示且卡片重叠数 = 0
+  then:
+  - op: count_eq
+    target: 时风控维度卡列
+    value: 2
+  raw: ≤560px 时风控维度卡列数 = 2，第 5 卡跨列展示且卡片重叠数 = 0
+  decision_id: D-25
+negative:
+- id: N-AD12-01
+  source: '### 4.1 AD-12 页首观察区'
+  given: 缺数态
+  when: 任一走势指标无数据时保留卡片位且数值位为空
+  then:
+  - op: assert_text
+    value: 任一走势指标无数据时保留卡片位且数值位为空
+  raw: 任一走势指标无数据时保留卡片位且数值位为空
+  decision_id: D-25
+- id: N-AD12-02
+  source: '### 4.1 AD-12 页首观察区'
+  given: 防造假
+  when: 缺数填 0 或外推出现数 = 0
+  then:
+  - op: count_eq
+    target: 或外推出现
+    value: 0
+  - op: occurrence_eq
+    value: 0
+  - op: occurrence_eq
+    target: 或外推
+    value: 0
+  raw: 缺数填 0 或外推出现数 = 0
+  decision_id: D-25
+- id: N-AD12-03
+  source: '### 4.1 AD-12 页首观察区'
+  given: 宏观隔离
+  when: '`equity_weight` / `asset_alloc` / `weight` 出现数 = 0'
+  then:
+  - op: count_eq
+    target: 出现
+    value: 0
+  - op: occurrence_eq
+    value: 0
+  - op: occurrence_eq
+    target: weight
+    value: 0
+  raw: '`equity_weight` / `asset_alloc` / `weight` 出现数 = 0'
+  decision_id: D-25
+- id: N-AD12-04
+  source: '### 4.1 AD-12 页首观察区'
+  given: 零写回
+  when: 打开或刷新前后 `macro_signal` 快照逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 打开或刷新前后 `macro_signal` 快照逐字段全等
+  decision_id: D-25
+- id: N-MI07-01
+  source: '### 4.2 MI-07 微观数据页数据供给'
+  given: 缺数空态
+  when: 空态节点数 = 1，空数组节点数 = 0
+  then:
+  - op: count_eq
+    target: 空态
+    value: 1
+  - op: count_eq
+    target: 空态节点
+    value: 1
+  raw: 空态节点数 = 1，空数组节点数 = 0
+  decision_id: D-25
+- id: N-RISK-01
+  source: '### 4.3 AD-12 风险分档联动'
+  given: 只读展示
+  when: 配置入口节点数 = 0，编辑控件节点数 = 0
+  then:
+  - op: count_eq
+    target: 配置入口
+    value: 0
+  - op: count_eq
+    target: 配置入口节点
+    value: 0
+  raw: 配置入口节点数 = 0，编辑控件节点数 = 0
+  decision_id: D-25
+- id: N-RISK-02
+  source: '### 4.3 AD-12 风险分档联动'
+  given: 零写回
+  when: 联动前后 `macro_signal` 快照逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 联动前后 `macro_signal` 快照逐字段全等
+  decision_id: D-25
+observe:
+- object: 数据 DAG
+  supplied_by: 待声明
+  shape: 采集 → 落库 → 只读展示；上游失败 → 观察区空态加数据时点，不回落 0 值
+- object: 数据复用
+  supplied_by: 待声明
+  shape: 近 10 年分位缓存只读复用，重算不重新下载
+forbidden:
+- object: 范畴隔离
+  supplied_by: 待声明
+  shape: 本页不输出仓位、不给买卖建议、不消费宏观输入
+- object: 只读铁律
+  supplied_by: 待声明
+  shape: 观察区不反写 `macro_signal`、不改 `confidence`、不触发调仓
+- object: 跨页隔离
+  supplied_by: 待声明
+  shape: 风险配置写入只在 `#datamgmt`，页面侧只读展示且不产生信号副作用
+state:
+  runtime: .dev-loop/state.json
+  sheet: 微观数据页开发-2026.12.03
