@@ -53,7 +53,7 @@ python <skill>/scripts/compile_spec.py doc-sync <需求文档.md> <spec.md> <spe
 python <skill>/scripts/compile_spec.py bind-md5 <spec.md> <spec.yaml>                 # MD 改后重绑锁
 ```
 
-`pytest` / `ruff` / `vitest` / `tsc` / 迁移回滚配对等门禁待本地代码重建后恢复，见 `dq-deploy-skill` 的 `git-workflow.md` §4。
+`pytest` / `ruff` / `vitest` / `tsc` / 迁移回滚配对等门禁待本地代码重建后恢复，见 `dq-dev-loop` 的 `references/git-workflow.md` §4。
 
 2026-12-05 已清除空转的 `spec/` + `spec_lint.py` + CI 门禁：扫描路径不存在、受检登记为空，门禁恒通过。旧版可从 git 历史找回。
 
@@ -70,7 +70,7 @@ bash scripts/restore-git-credential.sh <download_url>
 
 ## 提交约定
 
-Conventional Commits；分支 `feature/<需求ID>-<简述>`，需求 ID 取自《需求与Bug追踪》；文档与代码同 PR；推送后回验 SHA。细则见 `dq-deploy-skill` 的 `references/git-workflow.md`。
+Conventional Commits；分支 `feature/<需求ID>-<简述>`，需求 ID 取自《需求与Bug追踪》；文档与代码同 PR；推送后回验 SHA。细则见 `dq-dev-loop` 的 `references/git-workflow.md`。
 
 ## 相关文档（唯一真值，已入库 `assets/`）
 

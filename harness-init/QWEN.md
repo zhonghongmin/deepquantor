@@ -15,12 +15,10 @@
 ## 2. 薄路由表
 | 用户意图 | 加载 skill |
 | --- | --- |
-| 写代码 / 改页面 / 做功能 / UI 原型 | dq-dev-loop（含 Coder/UI 角色） |
-| 取码 / 拉代码 / 克隆仓库 / 代码入库 | dq-deploy |
+| 写代码 / 改页面 / 做功能 / UI 原型 | dq-dev-loop（Coder/UI 角色） |
 | 测试 / 独立验证 | dq-dev-loop（Verifier 角色） |
+| 取码 / 入库 / 提交 / 推送 / 部署 / 回滚 / 进度 / 交付 / 交接 | dq-dev-loop（Deployer 角色与状态管理） |
 | 文档 / Spec / 文档中心 | dq-doc-manage |
-| 进度 / 交付 / 交接 / 复盘 | dq-dev-loop |
-| 部署 / 提交 / git / 回滚 / 推送 | dq-deploy |
 
 ## 3. 项目坐标（git 唯一真值）
 - SSH：`git@github.com:zhonghongmin/deepquantor.git`；HTTPS：`https://github.com/zhonghongmin/deepquantor`；默认分支 `main`；Public / GitHub。

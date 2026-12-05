@@ -16,12 +16,10 @@
 ## 2. 薄路由表（任务 → skill，只给去哪读，不给怎么做）
 | 用户意图 | 加载 skill（唯一入口加粗） |
 | --- | --- |
-| 写代码 / 改页面 / 做功能 / UI 原型 | **dq-dev-loop**（含 Coder/UI 角色） |
-| 取码 / 拉代码 / 克隆仓库 / 代码入库 | dq-deploy |
+| 写代码 / 改页面 / 做功能 / UI 原型 | **dq-dev-loop**（Coder/UI 角色） |
 | 测试 / 独立验证 | **dq-dev-loop**（Verifier 角色） |
+| 取码 / 入库 / 提交 / 推送 / 部署 / 回滚 / 进度 / 交付 / 交接 | **dq-dev-loop**（Deployer 角色与状态管理） |
 | 文档 / Spec / 文档中心 / 渲染发布 | dq-doc-manage |
-| 进度 / 交付 / 交接 / 复盘 / Bug / 里程碑 | dq-dev-loop |
-| 部署 / 提交 / git / 回滚 / 推送 | dq-deploy |
 
 ## 3. 项目坐标（git 仓库唯一真值）
 | 项 | 值 |
@@ -33,7 +31,7 @@
 | 凭据类型 | 仓库级 Deploy Key（权限仅限本仓库） |
 | 私钥 | 仓库级 Deploy Key，不入库，各 harness 自行安全存储；Public 仓库拉取无需凭据 |
 | 私钥指纹 | `SHA256:oPtO9V3Mmv0SL5bCbfK8IS4y6ubN9dUuOEqdyeTkajQ` |
-| 凭据恢复 | 见 `dq-deploy/references/git-workflow.md`；网盘仅作私钥历史备份，非资产真值 |
+| 凭据恢复 | 见 `dq-dev-loop/references/git-workflow.md`；网盘仅作私钥历史备份，非资产真值 |
 
 本地工作区为空只说明沙箱未同步代码；仓库以本节坐标为准，clone 后即可开发。
 

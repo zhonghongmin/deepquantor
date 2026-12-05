@@ -55,7 +55,7 @@
 
 ## 5. 开工后的纪律（详见 skill，不在本文展开）
 
-- 开发 / 测试 / 进度 / 交付 → `dq-dev-loop`；文档 / Spec / 文档中心 → `dq-doc-manage`；git / 部署 → `dq-deploy`。
+- 开发 / 测试 / git / 部署 / 进度 / 交付 / 交接 → `dq-dev-loop`；文档 / Spec / 文档中心渲染发布 → `dq-doc-manage`。
 - 状态唯一真值 = `assets/tracking/` 当期跟踪表。`全量需求跟踪-2026.11.19.md` 是索引母集，不写状态。
 - 交付定义 = 代码 + 测试 + `compile_spec.py check`（编译锁零漂移）+ 回写 tracking + git commit/push，缺一不算交付。
 - 任何资产增删改必须同步更新 `ASSET-MANIFEST.json`；skill 变更重打 `dq-skills-backup.zip` 并更新清单。

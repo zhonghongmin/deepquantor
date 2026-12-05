@@ -15,16 +15,14 @@
 ## 2. 薄路由表
 | 用户意图 | 加载 skill |
 |---|---|
-| 写代码 / 改页面 / 做功能 / UI 原型 | dq-dev-loop（含 Coder/UI 角色） |
-| 取码 / 拉代码 / 克隆仓库 | dq-deploy |
+| 写代码 / 改页面 / 做功能 / UI 原型 | dq-dev-loop（Coder/UI 角色） |
 | 测试 / 独立验证 | dq-dev-loop（Verifier 角色） |
+| 取码 / 入库 / 提交 / 推送 / 部署 / 回滚 / 进度 / 交付 / 交接 | dq-dev-loop（Deployer 角色与状态管理） |
 | 文档 / Spec / 文档中心 | dq-doc-manage |
-| 进度 / 交付 / 交接 / 复盘 | dq-dev-loop |
-| 部署 / 提交 / git / 回滚 / 推送 | dq-deploy |
 
 ## 3. 项目坐标（git 唯一真值）
 - SSH：`git@github.com:zhonghongmin/deepquantor.git`；HTTPS：`https://github.com/zhonghongmin/deepquantor`；默认分支 `main`；Public / GitHub。
-- **拉取代码与文档无需凭据**（Public 仓库 HTTPS 直接 clone）；仅 push 需要写权限。私钥不入库，各 harness 按自身安全存储管理，见 `dq-deploy/references/git-workflow.md`。
+- **拉取代码与文档无需凭据**（Public 仓库 HTTPS 直接 clone）；仅 push 需要写权限。私钥不入库，各 harness 按自身安全存储管理，见 `dq-dev-loop/references/git-workflow.md`。
 - **本地路径（所有 harness 相同，勿改）**：项目真实路径 `D://develop//deepquantor`；中间件共享根 `D://develop`，含 Node/Python/PostgreSQL/Redis 便携版与 `venvs/`。启停走项目根 `start-all.bat` / `stop-all.bat`，不在 AI 会话内起长驻服务。
 - **云空间（各 harness 自管、不共享）**：skill 目录、项目指令文件位置由各 harness 按自身约定放置；两者真值都在仓库 `assets/`，开工前用 `harness_sync.py` 同步到本 harness 空间。
 
