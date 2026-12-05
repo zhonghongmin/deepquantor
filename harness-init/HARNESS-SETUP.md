@@ -1,13 +1,13 @@
 # 开工初始化 · 操作参考（所有 harness 通用）
 
-> **流程真值在各 harness 项目指令的 §5**（`codebuddy.md` / `QWEN.md` / `CLAUDE.md` / `AGENTS.md`，四份同源同构，位于本目录）。入口 §5 已内联完整流程：仓库就位 → `harness_sync.py` 自检同步 → 汇报「初始化完成」；脚本内部已含资产 md5 与 Spec 编译锁校验，无需另跑命令。本文只收录入口装不下的静态参考（边界、环境、就位清单），不重复流程。
+> **流程真值在各 harness 项目指令的 §5**。三份入口 `codebuddy.md` / `QWEN.md` / `trae.md` 同源同构，位于本目录。入口 §5 已内联完整流程：仓库就位 → `harness_sync.py` 自检同步 → 汇报「初始化完成」；脚本内部已含资产 md5 与 Spec 编译锁校验，无需另跑命令。本文只收录入口装不下的静态参考（边界、环境、就位清单），不重复流程。
 
 ## 0. 三条边界（先分清哪些共享、哪些自管）
 
 | 类别 | 归属 | 说明 |
 |---|---|---|
 | 仓库与资产 | 所有 harness 相同 | 真值在本仓库 `assets/`；`ASSET-MANIFEST.json` 记录 md5/size 基线 |
-| 项目指令 | 所有 harness 相同 | 四份入口与本文统一放 `harness-init/`；仓库根仅留 `AGENTS.md` 薄引导（平台自动加载只认根目录） |
+| 项目指令 | 所有 harness 相同 | 三份入口与本文统一放 `harness-init/`；仓库根仅留 `AGENTS.md` 薄引导（平台自动加载只认根目录） |
 | 本地路径 | 所有 harness 相同 | 项目 `D:\develop\deepquantor`；中间件根 `D:\develop`。**勿改**，改了跑不起来 |
 | 云空间 | 各 harness 自管、不共享 | skill 目录与项目指令落点由各 harness 约定；真值分别在 `assets/` 与 `harness-init/`，不互相读写 |
 
@@ -17,10 +17,9 @@
 
 | harness | 真源入口 | 本项目指令落点 | 自检命令 |
 |---|---|---|---|
-| CodeBuddy | `harness-init/codebuddy.md` | `~/.codebuddy/codebuddy.md` | `python3 scripts/harness_sync.py --harness codebuddy` |
-| Qwen Code | `harness-init/QWEN.md` | `~/.qwen/QWEN.md`（`contextFileName` 指向） | `python3 scripts/harness_sync.py --harness qwen` |
-| Claude Code | `harness-init/CLAUDE.md` | `~/.claude/CLAUDE.md` | `python3 scripts/harness_sync.py --harness claude` |
-| Cursor / 其它 | `harness-init/AGENTS.md` | `~/.agents/AGENTS.md` 或本 harness 约定路径 | `python3 scripts/harness_sync.py --harness agents --skills-dir <dir> --instruction <path>` |
+| WorkBuddy / CodeBuddy | `harness-init/codebuddy.md` | `~/.codebuddy/codebuddy.md` | `python3 scripts/harness_sync.py --harness codebuddy` |
+| 千问 / Qwen Code | `harness-init/QWEN.md` | `~/.qwen/QWEN.md`（`contextFileName` 指向） | `python3 scripts/harness_sync.py --harness qwen` |
+| Trae | `harness-init/trae.md` | `~/.trae/trae.md` 或本 harness 约定路径 | `python3 scripts/harness_sync.py --harness trae --skills-dir <dir> --instruction <path>` |
 
 > 首次落位由 `harness_sync.py` 自动完成（比对 md5、落后即覆盖、旧目录备份到 `skills-backup-<日期>`）；`--check` 只看不改。skill 目录名后缀差异由 `--suffix` 归一。
 

@@ -10,8 +10,8 @@
 ```
 deepquantor/
 ├── AGENTS.md                  # 仓库根唯一 harness 文件：平台自动加载薄引导（真值见 harness-init/）
-├── harness-init/              # harness 项目指令统一收纳（5 份，不再散落根目录/assets）
-│   ├── AGENTS.md / codebuddy.md / QWEN.md / CLAUDE.md  # 各 harness 入口，同源同构、各自自包含
+├── harness-init/              # harness 项目指令统一收纳（4 份，不再散落根目录/assets）
+│   ├── codebuddy.md / QWEN.md / trae.md  # 在用三 harness 入口，同源同构、各自自包含
 │   └── HARNESS-SETUP.md       # 开工初始化操作参考（环境表/就位清单；流程真值在入口 §5）
 ├── scripts/
 │   ├── harness_sync.py        # 跨 harness 启动自检同步 + 资产/Spec 编译锁校验
@@ -30,15 +30,14 @@ deepquantor/
 仓库是 Public，**拉代码与文档无需凭据**：`git clone https://github.com/zhonghongmin/deepquantor.git`。clone 后启动自检会自动把 skill 与项目指令同步到当前 harness 空间：
 
 ```bash
-python3 scripts/harness_sync.py --harness codebuddy   # CodeBuddy（默认 ~/.codebuddy）
-python3 scripts/harness_sync.py --harness qwen        # Qwen Code
-python3 scripts/harness_sync.py --harness claude      # Claude Code
-python3 scripts/harness_sync.py --harness agents --skills-dir <dir> --instruction <path>  # Cursor / 其它
+python3 scripts/harness_sync.py --harness codebuddy   # WorkBuddy / CodeBuddy
+python3 scripts/harness_sync.py --harness qwen        # 千问 / Qwen Code
+python3 scripts/harness_sync.py --harness trae --skills-dir <dir> --instruction <path>  # Trae
 ```
 
-脚本以 git 仓库为真值，比对本地空间的技能包与入口 md，落后即覆盖同步并备份旧目录；同时校验 `ASSET-MANIFEST` 全项 md5/size 与全部 Spec 编译锁，任一不过退出码非 0。`--check` 只看不改，`--no-verify` 临时跳过校验，`--python <带pyyaml的解释器>` 指定校验解释器。真值位置：技能包 `assets/dq-skills-backup.zip`，入口 `harness-init/` 四份 md。
+脚本以 git 仓库为真值，比对本地空间的技能包与入口 md，落后即覆盖同步并备份旧目录；同时校验 `ASSET-MANIFEST` 全项 md5/size 与全部 Spec 编译锁，任一不过退出码非 0。`--check` 只看不改，`--no-verify` 临时跳过校验，`--python <带pyyaml的解释器>` 指定校验解释器。真值位置：技能包 `assets/dq-skills-backup.zip`，入口 `harness-init/` 三份 md。
 
-仓库根 `AGENTS.md` 是平台自动加载的薄引导，四份入口各自含「会话启动强制流程」，完整操作步骤见 `harness-init/HARNESS-SETUP.md`。
+仓库根 `AGENTS.md` 是平台自动加载的薄引导，三份入口各自含「会话启动强制流程」，完整操作步骤见 `harness-init/HARNESS-SETUP.md`。
 
 本地路径所有 harness 相同：项目 `D:\develop\deepquantor`，中间件 `D:\develop`。云空间各 harness 自管：skill 目录与指令文件位置由各自约定。
 

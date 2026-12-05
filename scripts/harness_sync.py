@@ -4,13 +4,12 @@
 
 真源 = 本仓库：
   - skill 包   assets/dq-skills-backup.zip
-  - 项目指令   harness-init/<入口>.md（codebuddy.md / QWEN.md / CLAUDE.md / AGENTS.md）
+  - 项目指令   harness-init/<入口>.md（codebuddy.md / QWEN.md / trae.md）
 
 每个 harness 启动时调用一次，比对「本地 harness 空间」与真源，落后即同步：
   python3 scripts/harness_sync.py --harness codebuddy
   python3 scripts/harness_sync.py --harness qwen
-  python3 scripts/harness_sync.py --harness claude
-  python3 scripts/harness_sync.py --harness agents --skills-dir <dir> --instruction <path>
+  python3 scripts/harness_sync.py --harness trae --skills-dir <dir> --instruction <path>
 
 千问Go（Qwen Code 宿主，技能装成 dq-<域>-<哈希> 且入口文件名是 AGENTS.md）——
 用 qwen 档并显式给出本 harness 的两个路径与真源入口名：
@@ -57,8 +56,6 @@ ZIP_PATH = os.path.join(ASSETS, "dq-skills-backup.zip")
 DEFAULTS = {
     "codebuddy": {"skills": "~/.codebuddy/skills", "instruction": "~/.codebuddy/codebuddy.md", "entry": "codebuddy.md", "suffix": "-skill", "hash_match": True},
     "qwen":      {"skills": "~/.qwen/skills",     "instruction": "~/.qwen/QWEN.md",       "entry": "QWEN.md",      "suffix": "",       "hash_match": True, "source": "QWEN.md"},
-    "claude":    {"skills": "~/.claude/skills",   "instruction": "~/.claude/CLAUDE.md",   "entry": "CLAUDE.md",    "suffix": "",       "hash_match": True},
-    "agents":    {"skills": "~/.agents/skills",   "instruction": "~/.agents/AGENTS.md",   "entry": "AGENTS.md",    "suffix": "",       "hash_match": True},
     "trae":      {"skills": "~/.trae/skills",     "instruction": "~/.trae/trae.md",       "entry": "trae.md",      "suffix": "",       "hash_match": True},
 }
 
@@ -443,7 +440,7 @@ def main():
         print("git@github.com:zhonghongmin/deepquantor.git")  # 兜底
         return 0
 
-    d = DEFAULTS.get(args.harness, DEFAULTS["agents"])
+    d = DEFAULTS.get(args.harness, DEFAULTS["trae"])
     skills_dir = expand(args.skills_dir or d["skills"])
     instruction = expand(args.instruction or d["instruction"]) if args.instruction else None
     instr_explicit = args.instruction is not None
