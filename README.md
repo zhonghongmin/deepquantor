@@ -11,13 +11,29 @@
 deepquantor/
 ├── scripts/
 │   ├── compile_spec.py        # 编译锁 check / bind-md5 / doc-sync 闸门
+│   ├── harness_sync.py        # 跨 harness 启动自检同步（skill + 项目指令）
 │   ├── restore-git-credential.sh  # Deploy Key 恢复（幂等）
 │   └── push-github.sh         # 推送回验
-└── assets/                    # 唯一真值：30 项项目资产（需求/设计/DDL/Spec/tracking/skill 备份）
+└── assets/                    # 唯一真值：31 项项目资产（需求/设计/DDL/Spec/tracking/skill 备份）
     ├── ASSET-MANIFEST.json    # 资产清单 + md5/size 基线
+    ├── AGENTS.md              # harness 通用入口（Cursor / Codex / 其它）
+    ├── codebuddy.md / QWEN.md / CLAUDE.md  # 各 harness 项目指令（同源同构、各自自包含）
     ├── specs/                 # 3 份当期 Spec（md + spec.yaml）
     └── tracking/              # 全量跟踪表 + 3 张当期表
 ```
+
+## 跨 harness 接入（任意 AI 编码工具）
+
+仓库是 Public，**拉代码与文档无需凭据**：`git clone https://github.com/zhonghongmin/deepquantor.git`。clone 后启动自检会自动把 skill 与项目指令同步到当前 harness 空间：
+
+```bash
+python3 scripts/harness_sync.py --harness codebuddy   # CodeBuddy（默认 ~/.codebuddy）
+python3 scripts/harness_sync.py --harness qwen        # Qwen Code
+python3 scripts/harness_sync.py --harness claude      # Claude Code
+python3 scripts/harness_sync.py --harness agents --skills-dir <dir> --instruction <path>  # Cursor / 其它
+```
+
+脚本比对 git 真值（`assets/dq-skills-backup.zip` + 各入口 md）与本地空间，落后即覆盖同步并备份旧目录；`--check` 只看不改。四份入口均含「会话启动强制流程」，单独加载即可完成初始化。在线文档中心发布是 WorkBuddy/CodeBuddy 平台可选能力（需 tdrive MCP），其它 harness 只用本地 `assets/`，不回退网盘。
 
 ## 门禁
 

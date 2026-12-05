@@ -3,23 +3,23 @@
   "资产数": 30,
   "files": {
     "codebuddy.md": {
-      "md5": "8af5b84a5694a286163bac7cb35d5e95",
-      "size": 4129,
+      "md5": "0a6d986ba55d0c6977af0807969a8e52",
+      "size": 5601,
       "cloud_key": "codebuddy.md"
     },
     "QWEN.md": {
-      "md5": "b032845c59a7fd928328a6a6650b9c24",
-      "size": 1740,
+      "md5": "a5251d40252a23bb7fc62bfcb45294bc",
+      "size": 3244,
       "cloud_key": "QWEN.md"
     },
     "CLAUDE.md": {
-      "md5": "ef4a3ab81118f2e820077b8ba56a3c3c",
-      "size": 1754,
+      "md5": "750f97d8e19c3efcddd8f470d2de4dd3",
+      "size": 3258,
       "cloud_key": "CLAUDE.md"
     },
     "dq-skills-backup.zip": {
-      "md5": "ea79df13bbfa133f59b99f64e3aab21c",
-      "size": 615278,
+      "md5": "f88f469511a1d5b55c03bd60c4c0df9d",
+      "size": 615517,
       "cloud_key": "dq-skills-backup.zip"
     },
     "fetch_macro_aux.py": {
@@ -151,6 +151,11 @@
       "md5": "716a91ad43bf154a14a97767aae62bf0",
       "size": 7208,
       "cloud_key": "tracking/微观数据页开发-2026.12.03.md"
+    },
+    "AGENTS.md": {
+      "md5": "f9072e02b3d8f37abeca40ad2886aa0d",
+      "size": 3201,
+      "cloud_key": "AGENTS.md"
     }
   }
 }

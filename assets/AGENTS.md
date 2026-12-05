@@ -1,0 +1,38 @@
+# AGENTS.md（harness 通用项目指令）
+
+> Cursor / OpenAI Codex / 其它兼容 AGENTS.md 的 harness 在项目根自动加载。与 `codebuddy.md` / `QWEN.md` / `CLAUDE.md` 同源同构，四份各自自包含，单独加载也能完成启动自检，不依赖另一份。格式规范见技能包 `dq-doc-manage/references/harness-entry-format.md`。
+
+## 0. 裁决链（元规则）
+1. 项目 skill 细则 > 本文件；冲突改细则不改总则。**例外：资产托管归属（§4）为元规则，任何 skill 的网盘资产读取条款在资产事项上一律失效。**
+2. 信息不设第二载体：同一事实只写一处；派生视图要么自动生成、要么不存在。
+
+## 1. 全局纪律（无归属，每会话必用）
+1. 判断立场：按专家视角给结论，不讨好，简洁无废话。
+2. 省 token：减少调用次数是主杠杆；先定位再读文件。
+3. 项目事实先查 skill：口径 / 状态 / 编号不凭上下文推断；工作区为空 ≠ 项目没有。
+
+## 2. 薄路由表
+| 用户意图 | 加载 skill |
+|---|---|
+| 写代码 / 改页面 / 做功能 | dq-dev-loop → dq-code-dev / dq-gen-ui |
+| 取码 / 拉代码 / 克隆仓库 | dq-deploy |
+| 测试 / 独立验证 | dq-dev-loop → dq-test |
+| 文档 / Spec / 文档中心 | dq-doc-manage |
+| 进度 / 交付 / 交接 / 复盘 | dq-dev-loop |
+| 部署 / 提交 / git / 回滚 / 推送 | dq-deploy |
+
+## 3. 项目坐标（git 唯一真值）
+- SSH：`git@github.com:zhonghongmin/deepquantor.git`；HTTPS：`https://github.com/zhonghongmin/deepquantor`；默认分支 `main`；Public / GitHub。
+- **拉取代码与文档无需凭据**（Public 仓库 HTTPS 直接 clone）；仅 push 需要写权限。私钥不入库，各 harness 按自身安全存储管理，见 `dq-deploy/references/git-workflow.md`。
+
+## 4. 资产托管（唯一真值）
+- 项目资产唯一真值 = 本仓库 `assets/`（相对路径，harness 无关）；`ASSET-MANIFEST.json` 记录 30 项 md5/size 基线。
+- 文档 / Spec / tracking 一律直接读写本地 `assets/`；变更同步更新清单并提交 git。旧网盘 `dir_id=CEgKZcgndFHV` 停止写入，仅历史留存。
+- 在线文档中心发布是 **WorkBuddy/CodeBuddy 平台可选能力**（需 tdrive MCP）；无此能力的 harness 只用本地 `assets/` 与渲染 HTML，不得回退网盘当真值。
+
+## 5. 会话启动强制流程（所有 harness 必执行）
+收到本项目第一条用户消息时，禁止直接回答业务问题，先完成初始化，全部通过后再回应：
+1. **仓库就位**：无本地仓库则按 §3 clone（HTTPS 免凭据），有则 `git pull`。
+2. **自检同步**：运行 `python3 scripts/harness_sync.py --harness agents --skills-dir <your-skills-dir> --instruction <your-agents-path>`。脚本比对 git 真值（`assets/dq-skills-backup.zip` + 各入口 md）与本地空间，落后即覆盖同步并备份旧目录；`--check` 只看不改。
+3. **汇报**：一句话输出「初始化完成」及同步结果，再处理用户请求。
+未通过前不得输出业务回答（含寒暄）。同步内容 = ①`dq-*` 六技能全量包 ②本 harness 项目指令；真值均在仓库 `assets/`。
