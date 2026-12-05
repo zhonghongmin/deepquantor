@@ -1,5 +1,5 @@
 /**
- * AD-10 页面骨架符合性测试（dq-test-skill · Verifier 独立验证）
+ * AD-10 页面骨架符合性测试（dq-dev-loop Verifier · Verifier 独立验证）
  *
  * 断言来源：Spec §4.1 派生的封闭命题 A-AD10-01~08（decision_id=D-19），
  * 以及 SKILL.md 硬约束 3 的 design-baseline 断点与窄屏形态、Spec §3 字段白名单。

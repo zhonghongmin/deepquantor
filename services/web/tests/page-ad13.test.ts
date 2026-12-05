@@ -1,5 +1,5 @@
 /**
- * AD-13 数据支撑区符合性测试（dq-test-skill · Verifier 独立验证）
+ * AD-13 数据支撑区符合性测试（dq-dev-loop Verifier · Verifier 独立验证）
  *
  * 断言来源（设计基线，非实现自证）：
  *  - Spec MD §4.2 派生的封闭命题 A-AD13-01~11 / N-AD13-01~05（decision_id D-19/D-25）；

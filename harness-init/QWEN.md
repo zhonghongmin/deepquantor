@@ -15,9 +15,9 @@
 ## 2. 薄路由表
 | 用户意图 | 加载 skill |
 | --- | --- |
-| 写代码 / 改页面 / 做功能 | dq-dev-loop → dq-code-dev / dq-gen-ui |
+| 写代码 / 改页面 / 做功能 / UI 原型 | dq-dev-loop（含 Coder/UI 角色） |
 | 取码 / 拉代码 / 克隆仓库 / 代码入库 | dq-deploy |
-| 测试 / 独立验证 | dq-dev-loop → dq-test |
+| 测试 / 独立验证 | dq-dev-loop（Verifier 角色） |
 | 文档 / Spec / 文档中心 | dq-doc-manage |
 | 进度 / 交付 / 交接 / 复盘 | dq-dev-loop |
 | 部署 / 提交 / git / 回滚 / 推送 | dq-deploy |

@@ -1,5 +1,5 @@
 /**
- * services 层单测（dq-test-skill：集成层，mock pg 不触真实 DB，DATABASE_URL 已配置）
+ * services 层单测（dq-dev-loop Verifier：集成层，mock pg 不触真实 DB，DATABASE_URL 已配置）
  *
  * 断言口径源自设计基线：
  *  - P1 对账 OV-2：L1 与 #monitor 同源计数（COUNT FILTER 口径）

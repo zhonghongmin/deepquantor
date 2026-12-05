@@ -390,7 +390,7 @@ describe("A-RISK-01 / N-RISK-01 / 数值链核对", () => {
   });
 
   it("效果图基线 1:1：卡片口径 formula 与 docs/micro_def.html 提取件逐字一致", () => {
-    // 补充口径：设计基线断言（dq-test-skill 硬约束 1）
+    // 补充口径：设计基线断言（dq-dev-loop Verifier 硬约束 1）
     const def = readFileSync("D:/develop/WorkBuddy/resources/vendor/PortableGit/workspace/docs/micro_def.html", "utf-8");
     for (const c of risk.MICRO_CARDS_META) {
       expect(def).toContain(c.formula); // 效果图 formula 文案逐字在基线中

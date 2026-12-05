@@ -13,7 +13,7 @@
   N-AD12-03  宏观隔离铁律：API 响应与 micro.ts/route.ts 源码不含 equity_weight/asset_alloc/weight
   补充口径   数值合理性：比值可由分量重算复现；§3.2.3 锚点核对
 
-注：A-MI07-02~05 / N-MI07-01 在 spec.yaml 中无决议来源（weak），按 dq-test-skill 规则
+注：A-MI07-02~05 / N-MI07-01 在 spec.yaml 中无决议来源（weak），按 dq-dev-loop Verifier 规则
 不进本期验收，本文件作为补充口径验证，结论在报告中单列。
 """
 from __future__ import annotations

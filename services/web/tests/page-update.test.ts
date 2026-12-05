@@ -1,5 +1,5 @@
 /**
- * P10 页头「⟳ 更新数据」+ 手动增量更新 API 符合性测试（dq-test-skill · Verifier 独立验证 · 轮 2）
+ * P10 页头「⟳ 更新数据」+ 手动增量更新 API 符合性测试（dq-dev-loop Verifier · Verifier 独立验证 · 轮 2）
  *
  * 断言来源（设计基线，非实现自证）：
  *  - 《需求文档》§5.9.3 P10（dq_docs 需求文档.fresh.md 826-866 行）手动增量更新段：

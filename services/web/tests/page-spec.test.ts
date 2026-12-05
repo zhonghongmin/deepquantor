@@ -1,10 +1,10 @@
 /**
- * 页面符合性测试（dq-test-skill 硬约束 1~4）
+ * 页面符合性测试（dq-dev-loop Verifier 硬约束 1~4）
  *
  * 断言来源 = 设计基线，非实现自证：
  *  - 《需求文档》AD-08 / AD-09 / AD-10 / DL-07 / DL-08 / C-13 / D-18 / D-30 / MC-07
  *  - 《管理端效果图》#overview / #monitor / #datamgmt / #macro / #advice 锚点
- *  - dq-gen-ui-skill design-baseline.md §2 断点矩阵（8 档）+ §3 硬形态（抽屉 / stacktable）
+ *  - dq-dev-loop UI design-baseline.md §2 断点矩阵（8 档）+ §3 硬形态（抽屉 / stacktable）
  *
  * 「即判失败」条款逐条对应：
  *  - AD-10 ② 补零 / 前值填充 → TestMacro ②（折线区空态、无伪造序列）

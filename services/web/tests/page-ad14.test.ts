@@ -1,5 +1,5 @@
 /**
- * AD-14 指标监控预警命中日志区符合性测试（dq-test-skill · Verifier 独立验证 · dev-loop 第 3 轮）
+ * AD-14 指标监控预警命中日志区符合性测试（dq-dev-loop Verifier · Verifier 独立验证 · dev-loop 第 3 轮）
  *
  * 断言来源（设计基线，非实现自证）：
  *  - Spec §4.3 / spec.yaml 派生的封闭命题 A-AD14-01~05、N-AD14-01~03（D-19 / D-25 / D-30）；

@@ -1,5 +1,5 @@
 /**
- * AD-02 预警规则配置符合性测试（dq-test-skill · Verifier 独立验证 · dev-loop 第 4 轮 / 本期末条）
+ * AD-02 预警规则配置符合性测试（dq-dev-loop Verifier · Verifier 独立验证 · dev-loop 第 4 轮 / 本期末条）
  *
  * 断言来源（设计基线，非实现自证）：
  *  - Spec §4.4 / spec.yaml 派生的封闭命题 A-AD02-01~06、N-AD02-01~03（D-19 / D-25）；
