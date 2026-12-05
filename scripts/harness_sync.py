@@ -59,6 +59,7 @@ DEFAULTS = {
     "qwen":      {"skills": "~/.qwen/skills",     "instruction": "~/.qwen/QWEN.md",       "entry": "QWEN.md",      "suffix": "",       "hash_match": True, "source": "QWEN.md"},
     "claude":    {"skills": "~/.claude/skills",   "instruction": "~/.claude/CLAUDE.md",   "entry": "CLAUDE.md",    "suffix": "",       "hash_match": True},
     "agents":    {"skills": "~/.agents/skills",   "instruction": "~/.agents/AGENTS.md",   "entry": "AGENTS.md",    "suffix": "",       "hash_match": True},
+    "trae":      {"skills": "~/.trae/skills",     "instruction": "~/.trae/trae.md",       "entry": "trae.md",      "suffix": "",       "hash_match": True},
 }
 
 # 平台（千问Go 等）会把技能装成 dq-<域>-<8~12位十六进制哈希>，与 zip 顶层名只差哈希段。
