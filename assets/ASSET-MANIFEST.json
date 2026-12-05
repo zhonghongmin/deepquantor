@@ -1,22 +1,7 @@
 {
-  "_说明": "项目资产清单：本目录为跨 harness 可移植资产镜像，源自项目网盘（已排除密钥目录 .agent-credentials 与所有私钥本体）。md5 用于下载后校验资产完整性；cloud_key 为网盘注册表中的资产键名。密钥需在各 harness 环境单独配置，不在本仓库。",
-  "资产数": 30,
+  "_说明": "项目资产清单：本目录为跨 harness 可移植资产真值（已排除密钥目录 .agent-credentials 与所有私钥本体）。md5 用于校验资产完整性。harness 项目指令不在本目录，统一放仓库 harness-init/。",
+  "资产数": 27,
   "files": {
-    "codebuddy.md": {
-      "md5": "af17c942b28b8d0c78adfbb9931b43c9",
-      "size": 6522,
-      "cloud_key": "codebuddy.md"
-    },
-    "QWEN.md": {
-      "md5": "eb54c08d35283edeb82b77518e3a73c0",
-      "size": 4571,
-      "cloud_key": "QWEN.md"
-    },
-    "CLAUDE.md": {
-      "md5": "291cb1a1dbff81b3309626ac40b930c1",
-      "size": 4585,
-      "cloud_key": "CLAUDE.md"
-    },
     "dq-skills-backup.zip": {
       "md5": "f1a63794f7bcab773433ea369c925b3e",
       "size": 615636,
@@ -151,16 +136,6 @@
       "md5": "716a91ad43bf154a14a97767aae62bf0",
       "size": 7208,
       "cloud_key": "tracking/微观数据页开发-2026.12.03.md"
-    },
-    "AGENTS.md": {
-      "md5": "74e2a7f34b2670c906eb1bb7f6a8b809",
-      "size": 4046,
-      "cloud_key": "AGENTS.md"
-    },
-    "HARNESS-SETUP.md": {
-      "md5": "441cfb34889a358907781800276407c3",
-      "size": 6772,
-      "cloud_key": "HARNESS-SETUP.md"
     }
   }
 }

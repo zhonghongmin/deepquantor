@@ -30,13 +30,13 @@
 | 默认分支 | `main` |
 | 可见性 / 平台 | Public / GitHub（`zhonghongmin/deepquantor`） |
 | 凭据类型 | 仓库级 Deploy Key（权限仅限本仓库） |
-| 私钥 | 仓库级 Deploy Key（不入库，各 harness 自行安全存储；Public 仓库拉取无需凭据） |
+| 私钥 | 仓库级 Deploy Key，不入库，各 harness 自行安全存储；Public 仓库拉取无需凭据 |
 | 私钥指纹 | `SHA256:oPtO9V3Mmv0SL5bCbfK8IS4y6ubN9dUuOEqdyeTkajQ` |
 | 凭据恢复 | 见 `dq-deploy/references/git-workflow.md`；网盘仅作私钥历史备份，非资产真值 |
 
 本地工作区为空只说明沙箱未同步代码；仓库以本节坐标为准，clone 后即可开发。
 
-**本地路径（所有 harness 相同，勿改）**：项目真实路径 `D://develop//deepquantor`；中间件共享根 `D://develop`（Node/Python/PostgreSQL/Redis 便携版与 `venvs/`）。启停走项目根 `start-all.bat` / `stop-all.bat`，不在 AI 会话内起长驻服务。
+**本地路径（所有 harness 相同，勿改）**：项目真实路径 `D://develop//deepquantor`；中间件共享根 `D://develop`，含 Node/Python/PostgreSQL/Redis 便携版与 `venvs/`。启停走项目根 `start-all.bat` / `stop-all.bat`，不在 AI 会话内起长驻服务。
 **云空间（各 harness 自管、不共享）**：skill 目录与项目指令文件位置由各 harness 按自身约定放置；真值都在仓库 `assets/`，开工前用 `harness_sync.py` 同步到本 harness 空间。
 
 ## 4. 资产托管（2026-12-05 起 · 唯一真值）
@@ -45,9 +45,9 @@
 
 | 项 | 口径 |
 |---|---|
-| 唯一真值 | 本仓库 `assets/`（本地 `D:\develop\deepquantor\assets\`，所有 harness 相同）；clone/pull 后即为最新资产 |
+| 唯一真值 | 本仓库 `assets/`，本地 `D:\develop\deepquantor\assets\`，所有 harness 相同；clone/pull 后即为最新资产 |
 | 清单 | `assets/ASSET-MANIFEST.json`：全部资产的 md5/size 基线（项数以清单为准）；任何增删改必须同步更新清单 |
-| 资产范围 | 需求/设计/数据策略/DDL/决策登记/效果图/PPT/Spec/跟踪表/skill 备份/采集脚本/开工初始化手册 |
+| 资产范围 | 需求/设计/数据策略/DDL/决策登记/效果图/PPT/Spec/跟踪表/skill 备份/采集脚本 |
 | 旧网盘 | `dir_id=CEgKZcgndFHV` 停止写入，仅作历史留存；`doc_center_assets.json` 的 file_id 不再作为读取真值 |
 | 读写纪律 | 文档/Spec/tracking 一律直接读写本地 `assets/`；交付 = 代码 + 测试 + compile_spec check（编译锁零漂移）+ 回写 tracking + **git commit/push**，不再「上传网盘」 |
 | skill 升级 | skill 变更重打 `dq-skills-backup.zip` 后同步更新清单并提交 git；各 harness 开工由 `harness_sync.py` 拉齐，不再上传网盘回验 md5 |
@@ -58,10 +58,10 @@
 ## 5. 会话启动强制流程（所有 harness 必执行）
 收到本项目第一条用户消息时，禁止直接回答业务问题，先完成初始化，全部通过后再回应：
 1. **仓库就位**：若无本地仓库，从 §3 坐标 clone（Public 仓库 HTTPS 免凭据）；有则 `git pull`。
-2. **自检同步**：运行 `python3 scripts/harness_sync.py --harness <本harness>`（见下方映射）。脚本比对 git 真值（`assets/dq-skills-backup.zip` + 各入口 md）与本地空间，落后即自动覆盖同步并备份旧目录；`--check` 可只看不改。
+2. **自检同步**：运行 `python3 scripts/harness_sync.py --harness <本harness>`（见下方映射）。脚本以 git 仓库为真值，比对本 harness 空间的技能包与入口 md，落后即自动覆盖同步并备份旧目录；`--check` 可只看不改。
 3. **汇报**：用一句话输出「初始化完成」及同步结果，再处理用户实际请求。
 未通过前不得输出业务回答（含寒暄）。
-操作细节见仓库 `assets/HARNESS-SETUP.md`（开工初始化操作手册）。
+操作细节见仓库 `harness-init/HARNESS-SETUP.md`（开工初始化操作手册）。
 
 | harness | 入口文件（本文件） | 自检命令 |
 |---|---|---|
@@ -70,4 +70,4 @@
 | Claude Code | `CLAUDE.md` | `python3 scripts/harness_sync.py --harness claude` |
 | Cursor / 其它 | `AGENTS.md` | `python3 scripts/harness_sync.py --harness agents --skills-dir <dir> --instruction <path>` |
 
-同步内容 = ①`dq-*` 六技能全量包 ②该 harness 的项目指令；两者真值均在仓库 `assets/`。skill 目录名后缀差异由脚本 `--suffix` 归一。任何入口单独加载都能完成自检，不依赖另一份文件。
+同步内容 = ①`dq-*` 六技能全量包（真值 `assets/dq-skills-backup.zip`）②该 harness 的项目指令（真值 `harness-init/`）。skill 目录名后缀差异由脚本 `--suffix` 归一。任何入口单独加载都能完成自检，不依赖另一份文件。

@@ -1,6 +1,6 @@
 # CLAUDE.md（Claude Code 项目指令）
 
-> 本文件由 Claude Code 在项目根自动加载。与 `codebuddy.md`、`QWEN.md` 同源同构，三者都是**项目级指令入口**，只是各自 harness 的加载机制不同（格式规范见 `dq-doc-manage/references/harness-entry-format.md`）。全局纪律与坐标在本文件自持，确保单独加载也能正确工作；细节交给 skill 按 `description` 触发。
+> 本文件由 Claude Code 在项目根自动加载。与 `codebuddy.md`、`QWEN.md` 同源同构，三者都是**项目级指令入口**，只是各自 harness 的加载机制不同。格式规范见 `dq-doc-manage/references/harness-entry-format.md`。全局纪律与坐标在本文件自持，确保单独加载也能正确工作；细节交给 skill 按 `description` 触发。
 
 ## 0. 裁决链（元规则）
 1. 项目 skill 细则 > 本文件；冲突时改细则不改总则。
@@ -24,7 +24,7 @@
 ## 3. 项目坐标（git 唯一真值）
 - SSH：`git@github.com:zhonghongmin/deepquantor.git`；HTTPS：`https://github.com/zhonghongmin/deepquantor`；默认分支 `main`；Public / GitHub。
 - 凭据：仓库级 Deploy Key（指纹 `SHA256:oPtO9V3Mmv0SL5bCbfK8IS4y6ubN9dUuOEqdyeTkajQ`）；**Public 仓库拉取代码/文档无需凭据**，仅 push 需要写权限。私钥不入库，各 harness 按自身安全存储管理。
-- **本地路径（所有 harness 相同，勿改）**：项目 `D://develop//deepquantor`；中间件共享根 `D://develop`（Node/Python/PostgreSQL/Redis 便携版与 `venvs/`）。启停走项目根 `start-all.bat` / `stop-all.bat`，不在 AI 会话内起长驻服务。
+- **本地路径（所有 harness 相同，勿改）**：项目 `D://develop//deepquantor`；中间件共享根 `D://develop`，含 Node/Python/PostgreSQL/Redis 便携版与 `venvs/`。启停走项目根 `start-all.bat` / `stop-all.bat`，不在 AI 会话内起长驻服务。
 - **云空间（各 harness 自管、不共享）**：skill 目录与项目指令文件位置由各 harness 自行放置；真值都在仓库 `assets/`，开工前用 `harness_sync.py` 同步。
 
 ## 4. 资产托管（唯一真值）
@@ -34,10 +34,10 @@
 ## 5. 会话启动强制流程（所有 harness 必执行）
 收到本项目第一条用户消息时，禁止直接回答业务问题，先完成初始化，全部通过后再回应：
 1. **仓库就位**：若无本地仓库，从 §3 坐标 clone（Public 仓库 HTTPS 免凭据）；有则 `git pull`。
-2. **自检同步**：运行 `python3 scripts/harness_sync.py --harness <本harness>`（见下方映射）。脚本比对 git 真值（`assets/dq-skills-backup.zip` + 各入口 md）与本地空间，落后即自动覆盖同步并备份旧目录；`--check` 可只看不改。
+2. **自检同步**：运行 `python3 scripts/harness_sync.py --harness <本harness>`（见下方映射）。脚本以 git 仓库为真值，比对本 harness 空间的技能包与入口 md，落后即自动覆盖同步并备份旧目录；`--check` 可只看不改。
 3. **汇报**：用一句话输出「初始化完成」及同步结果，再处理用户实际请求。
 未通过前不得输出业务回答（含寒暄）。
-操作细节见仓库 `assets/HARNESS-SETUP.md`（开工初始化操作手册）。
+操作细节见仓库 `harness-init/HARNESS-SETUP.md`（开工初始化操作手册）。
 
 | harness | 入口文件（本文件） | 自检命令 |
 |---|---|---|
@@ -46,4 +46,4 @@
 | Claude Code | `CLAUDE.md` | `python3 scripts/harness_sync.py --harness claude` |
 | Cursor / 其它 | `AGENTS.md` | `python3 scripts/harness_sync.py --harness agents --skills-dir <dir> --instruction <path>` |
 
-同步内容 = ①`dq-*` 六技能全量包 ②该 harness 的项目指令；两者真值均在仓库 `assets/`。skill 目录名后缀差异由脚本 `--suffix` 归一。任何入口单独加载都能完成自检，不依赖另一份文件。
+同步内容 = ①`dq-*` 六技能全量包（真值 `assets/dq-skills-backup.zip`）②该 harness 的项目指令（真值 `harness-init/`）。skill 目录名后缀差异由脚本 `--suffix` 归一。任何入口单独加载都能完成自检，不依赖另一份文件。

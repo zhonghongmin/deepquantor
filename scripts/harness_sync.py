@@ -2,9 +2,9 @@
 # -*- coding: utf-8 -*-
 """跨 harness 启动自检与同步（harness 无关）。
 
-真源 = 本仓库 assets/：
+真源 = 本仓库：
   - skill 包   assets/dq-skills-backup.zip
-  - 项目指令   assets/<入口>.md（codebuddy.md / QWEN.md / CLAUDE.md / AGENTS.md）
+  - 项目指令   harness-init/<入口>.md（codebuddy.md / QWEN.md / CLAUDE.md / AGENTS.md）
 
 每个 harness 启动时调用一次，比对「本地 harness 空间」与真源，落后即同步：
   python3 scripts/harness_sync.py --harness codebuddy
@@ -33,6 +33,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, ".."))
 ASSETS = os.path.join(REPO, "assets")
+HARNESS_INIT = os.path.join(REPO, "harness-init")
 MANIFEST_PATH = os.path.join(ASSETS, "ASSET-MANIFEST.json")
 ZIP_PATH = os.path.join(ASSETS, "dq-skills-backup.zip")
 
@@ -179,9 +180,9 @@ def sync_skills(z, zmap, skills_dir, suffix, apply):
 
 
 def sync_instruction(entry, instruction, apply):
-    src = os.path.join(ASSETS, entry)
+    src = os.path.join(HARNESS_INIT, entry)
     if not os.path.isfile(src):
-        print(f"  [INSTR] 真源缺失: assets/{entry}（跳过）")
+        print(f"  [INSTR] 真源缺失: harness-init/{entry}（跳过）")
         return False
     if os.path.isfile(instruction) and md5_file(src) == md5_file(instruction):
         return False
@@ -207,8 +208,8 @@ def main():
     args = ap.parse_args()
 
     if args.print_ssh:
-        # 坐标真值在 assets/codebuddy.md §3；从那里提取，不硬编码到调用方
-        entry = os.path.join(ASSETS, "codebuddy.md")
+        # 坐标真值在 harness-init/codebuddy.md §3；从那里提取，不硬编码到调用方
+        entry = os.path.join(HARNESS_INIT, "codebuddy.md")
         if os.path.isfile(entry):
             import re
             m = re.search(r'git@[^\s`]+deepquantor\.git', open(entry, encoding="utf-8").read())
