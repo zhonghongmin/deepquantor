@@ -18,11 +18,11 @@
 | harness | 真源入口 | 本项目指令落点 | 自检命令 |
 |---|---|---|---|
 | CodeBuddy | `harness-init/codebuddy.md` | `~/.codebuddy/codebuddy.md` | `python3 scripts/harness_sync.py --harness codebuddy` |
-| Qwen Code | `harness-init/QWEN.md` | 工作空间根 `AGENTS.md`（宿主按工作区生成，脚本按工作区 id 自动定位） | `python3 scripts/harness_sync.py --harness qwen`（技能目录与指令路径自动发现；歧义时用 `--skills-dir` / `--instruction` 显式指定） |
+| Qwen Code | `harness-init/QWEN.md` | `~/.qwen/QWEN.md`（`contextFileName` 指向） | `python3 scripts/harness_sync.py --harness qwen` |
 | Claude Code | `harness-init/CLAUDE.md` | `~/.claude/CLAUDE.md` | `python3 scripts/harness_sync.py --harness claude` |
 | Cursor / 其它 | `harness-init/AGENTS.md` | `~/.agents/AGENTS.md` 或本 harness 约定路径 | `python3 scripts/harness_sync.py --harness agents --skills-dir <dir> --instruction <path>` |
 
-> 首次落位由 `harness_sync.py` 自动完成（技能比对后在**已解析到的原目录内补写**、平台哈希目录同样原地更新，不会另建裸名副本；入口 md 只在**本地落后**时覆盖）；`--check` 只看不改，`--backup` 才把旧目录备份到 `skills-backup-<日期>`（默认不备份，恢复一律走 git 真值）。skill 目录名后缀差异由 `--suffix` 归一，平台哈希后缀（`dq-<域>-<哈希>`）由脚本自动识别。
+> 首次落位由 `harness_sync.py` 自动完成（比对 md5、落后即覆盖、旧目录备份到 `skills-backup-<日期>`）；`--check` 只看不改。skill 目录名后缀差异由 `--suffix` 归一。
 
 ## 2. 校验（已并入 `harness_sync.py`，无需单独执行）
 
