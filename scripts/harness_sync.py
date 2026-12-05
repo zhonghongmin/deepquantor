@@ -22,10 +22,12 @@
 """
 import argparse
 import datetime
+import glob
 import hashlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -73,6 +75,8 @@ def zip_entries(z):
         if len(parts) < 2:
             continue
         rel = "/".join(parts[1:])
+        if parts[0] == "dq-doc-manage" and rel == SELF_REFERENTIAL_REL:
+            continue
         out.setdefault(parts[0], {})[rel] = hashlib.md5(_norm_bytes(rel, z.read(n))).hexdigest()
     return out
 
@@ -96,6 +100,11 @@ def _norm_bytes(rel, data):
     return data
 
 
+# 自指文件：注册表在打包后才回写，包内必然滞后一版， md5 比对永远不等；
+# 两侧同时排除，避免每次自检都把 dq-doc-manage 误判为 stale。
+SELF_REFERENTIAL_REL = "assets/doc_center_assets.json"
+
+
 def local_entries(skills_dir, top, suffix):
     """本地目录按 zip 顶层名 + suffix 映射（自动回退）；返回 {相对路径: md5}。"""
     root = resolve_local_dir(skills_dir, top, suffix)
@@ -111,6 +120,8 @@ def local_entries(skills_dir, top, suffix):
             with open(p, "rb") as fh:
                 data = fh.read()
             rel = os.path.relpath(p, root).replace(os.sep, "/")
+            if top == "dq-doc-manage" and rel == SELF_REFERENTIAL_REL:
+                continue
             out[rel] = hashlib.md5(_norm_bytes(rel, data)).hexdigest()
     return out
 
@@ -173,6 +184,15 @@ def sync_skills(z, zmap, skills_dir, suffix, apply):
                     txt = txt.replace(f"name: {top}\n", f"name: {top}{suffix}\n", 1)
                     with open(p, "w", encoding="utf-8", newline="") as f:
                         f.write(txt)
+            # 自指注册表保留本地较新版本，不用包内滞后一版的副本回退
+            if top == "dq-doc-manage":
+                local_reg = os.path.join(target, SELF_REFERENTIAL_REL.replace("/", os.sep))
+                if not os.path.isfile(local_reg):
+                    local_reg = os.path.join(backup_root, top + suffix, SELF_REFERENTIAL_REL.replace("/", os.sep))
+                if os.path.isfile(local_reg):
+                    dst = os.path.join(stage, SELF_REFERENTIAL_REL.replace("/", os.sep))
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    shutil.copy2(local_reg, dst)
             shutil.move(stage, target)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -195,6 +215,44 @@ def sync_instruction(entry, instruction, apply):
     return True
 
 
+def verify_assets():
+    """资产清单 md5/size 全项校验。返回错误列表（空 = 全绿）。"""
+    errors = []
+    for rel, meta in load_manifest().items():
+        p = os.path.join(ASSETS, rel)
+        if not os.path.isfile(p):
+            errors.append(f"资产缺失: {rel}")
+            continue
+        if md5_file(p) != meta.get("md5", ""):
+            errors.append(f"资产 md5 漂移: {rel}")
+        if "size" in meta and os.path.getsize(p) != meta["size"]:
+            errors.append(f"资产 size 漂移: {rel}")
+    return errors
+
+
+def verify_spec_locks(skills_dir, suffix, python_exe):
+    """用同步后的 skill 版 compile_spec.py 校验 assets/specs 全部编译锁。"""
+    local = resolve_local_dir(skills_dir, "dq-doc-manage", suffix)
+    compiler = os.path.join(local, "scripts", "compile_spec.py")
+    if not os.path.isfile(compiler):
+        return [f"编译锁脚本缺失: {compiler}（先完成 skill 同步）"]
+    errors = []
+    specs = sorted(glob.glob(os.path.join(ASSETS, "specs", "*.md")))
+    for md in specs:
+        yml = md[:-3] + ".spec.yaml"
+        if not os.path.isfile(yml):
+            errors.append(f"Spec 缺编译物: {os.path.basename(md)}")
+            continue
+        r = subprocess.run(
+            [python_exe, compiler, "check", md, yml],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        if r.returncode != 0:
+            msg = (r.stdout or r.stderr or "").strip().replace("\n", " ")
+            errors.append(f"{os.path.basename(md)}: {msg[:300]}")
+    return errors
+
+
 def main():
     ap = argparse.ArgumentParser(description="跨 harness 启动自检与同步")
     ap.add_argument("--harness", choices=sorted(DEFAULTS), default=None, help="harness 类型（只提供默认路径）")
@@ -204,6 +262,8 @@ def main():
     ap.add_argument("--check", action="store_true", help="只检查不改")
     ap.add_argument("--no-skills", action="store_true")
     ap.add_argument("--no-instruction", action="store_true")
+    ap.add_argument("--no-verify", action="store_true", help="跳过资产 md5 与 Spec 编译锁校验")
+    ap.add_argument("--python", default=sys.executable, help="校验用 Python（须装 pyyaml），默认当前解释器")
     ap.add_argument("--print-ssh", action="store_true", help="打印仓库 SSH 坐标（harness 无关，供降级路径取用）")
     args = ap.parse_args()
 
@@ -246,9 +306,26 @@ def main():
     if not args.no_instruction:
         changed |= sync_instruction(entry, instruction, apply)
 
+    # 校验（--check / 正常执行都跑，--no-verify 可跳）
+    verify_bad = []
+    if not args.no_verify:
+        print("[VERIFY] 资产 md5/size + Spec 编译锁")
+        verify_bad += verify_assets()
+        verify_bad += verify_spec_locks(skills_dir, suffix, args.python)
+        for e in verify_bad:
+            print(f"  - {e}")
+
     if args.check:
-        print("初始化检查：" + ("需同步（去掉 --check 执行）" if changed else "已最新"))
-        return 1 if changed else 0
+        status = []
+        if changed:
+            status.append("需同步（去掉 --check 执行）")
+        if verify_bad:
+            status.append(f"校验未过 {len(verify_bad)} 项")
+        print("初始化检查：" + ("；".join(status) if status else "已最新且校验通过"))
+        return 1 if (changed or verify_bad) else 0
+    if verify_bad:
+        print("初始化未完成：校验未过，见上（skill/指令已同步）")
+        return 1
     print("初始化完成" + ("（已同步 skill / 指令到本 harness 空间）" if changed else "（真值已最新）"))
     return 0
 

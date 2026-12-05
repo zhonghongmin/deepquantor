@@ -1,7 +1,7 @@
 # 由 compile_spec.py 从 Spec MD 确定性编译，非手写真源
 meta:
   spec_source: M1因子实验室开发Spec-2026.12.01.md
-  source_md5: 7ffb76b4f7eac4b4195734aeb558402b
+  source_md5: c7a61490fda54f41587f4cb014bd91f3
   compiler: compile_spec.py v1.0
   classification: heuristic_v1
 traceability:

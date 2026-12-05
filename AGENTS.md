@@ -18,14 +18,13 @@
 收到本项目第一条用户消息时，**禁止直接回答业务问题**，先完成初始化，全部通过后再回应：
 
 1. **仓库就位**：无本地仓库按 `https://github.com/zhonghongmin/deepquantor.git` clone 到 `D:\develop\deepquantor`；有则 `git pull origin main`。
-2. **自检同步**：在仓库根运行 —
-   - CodeBuddy：`python3 scripts/harness_sync.py --harness codebuddy`
-   - Qwen Code：`python3 scripts/harness_sync.py --harness qwen`
-   - Claude Code：`python3 scripts/harness_sync.py --harness claude`
-   - Cursor/其它：`python3 scripts/harness_sync.py --harness agents --skills-dir <dir> --instruction <path>`
-   脚本以 git 仓库为真值，比对本 harness 空间的技能包与入口 md，落后即覆盖同步并备份旧目录；`--check` 只看不改。
-3. **校验**：`ASSET-MANIFEST` 全项 md5 + 三份 Spec 编译锁通过，命令见 `harness-init/HARNESS-SETUP.md` §4。
-4. **汇报**：一句话输出「初始化完成」及同步结果，再处理用户请求。
+2. **自检同步与校验**：在仓库根运行（`<带pyyaml的解释器>` 如 `D:\develop\venvs\deepquantor\Scripts\python.exe`）—
+   - CodeBuddy：`python3 scripts/harness_sync.py --harness codebuddy --python <带pyyaml的解释器>`
+   - Qwen Code：`python3 scripts/harness_sync.py --harness qwen --python <带pyyaml的解释器>`
+   - Claude Code：`python3 scripts/harness_sync.py --harness claude --python <带pyyaml的解释器>`
+   - Cursor/其它：`python3 scripts/harness_sync.py --harness agents --skills-dir <dir> --instruction <path> --python <带pyyaml的解释器>`
+   脚本以 git 仓库为真值，比对本 harness 空间的技能包与入口 md，落后即覆盖同步并备份旧目录；同时校验 `ASSET-MANIFEST` 全项 md5/size 与全部 Spec 编译锁，任一不过退出码非 0。`--check` 只看不改，`--no-verify` 临时跳过校验。
+3. **汇报**：一句话输出「初始化完成」及同步结果，再处理用户请求。
 
 未通过前不得输出业务回答（含寒暄）。
 

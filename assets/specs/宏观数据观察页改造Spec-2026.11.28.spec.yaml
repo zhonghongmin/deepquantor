@@ -1,7 +1,7 @@
 # 由 compile_spec.py 从 Spec MD 确定性编译，非手写真源
 meta:
   spec_source: 宏观数据观察页改造Spec-2026.11.28.md
-  source_md5: 6eb442d667da8b1234e5336a8ac71d81
+  source_md5: fa14103fcf78acb71e7ea252811763c9
   compiler: compile_spec.py v1.0
   classification: heuristic_v1
 traceability:
@@ -49,7 +49,7 @@ gates:
   - level: 前端
     requirement: 两区四态、字段白名单、结构断言（section 数 = 2）、规则 Tab 存在、路由键对齐
   - level: 门禁
-    requirement: 提交前 `compile_spec.py check`（编译锁零漂移） + pytest + ruff + vitest + tsc 全绿，覆盖率 ≥ 80%；门禁红不得提交
+    requirement: 提交前 `compile_spec.py check`（编译锁零漂移）+ pytest + ruff + vitest + tsc 全绿，覆盖率 ≥ 80%；门禁红不得提交
   coverage:
     line: 80
     branch: 80

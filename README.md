@@ -12,12 +12,12 @@ deepquantor/
 ├── AGENTS.md                  # 仓库根唯一 harness 文件：平台自动加载薄引导（真值见 harness-init/）
 ├── harness-init/              # harness 项目指令统一收纳（5 份，不再散落根目录/assets）
 │   ├── AGENTS.md / codebuddy.md / QWEN.md / CLAUDE.md  # 各 harness 入口，同源同构、各自自包含
-│   └── HARNESS-SETUP.md       # 开工初始化操作手册（所有 harness 通用，唯一操作细节源）
+│   └── HARNESS-SETUP.md       # 开工初始化操作参考（环境表/就位清单；流程真值在入口 §5）
 ├── scripts/
-│   ├── compile_spec.py        # 编译锁 check / bind-md5 / doc-sync 闸门
-│   ├── harness_sync.py        # 跨 harness 启动自检同步（skill + 项目指令）
+│   ├── harness_sync.py        # 跨 harness 启动自检同步 + 资产/Spec 编译锁校验
 │   ├── restore-git-credential.sh  # Deploy Key 恢复（幂等）
 │   └── push-github.sh         # 推送回验
+├── dq-doc-manage/scripts/compile_spec.py  # 编译锁真源（compile/check/bind-md5/doc-sync），随 skill 包分发
 └── assets/                    # 项目资产唯一真值：27 项（需求/设计/DDL/Spec/tracking/skill 备份）
     ├── ASSET-MANIFEST.json    # 资产清单 + md5/size 基线
     ├── dq-skills-backup.zip   # 六技能全量包，harness_sync 的 skill 真源
@@ -36,7 +36,7 @@ python3 scripts/harness_sync.py --harness claude      # Claude Code
 python3 scripts/harness_sync.py --harness agents --skills-dir <dir> --instruction <path>  # Cursor / 其它
 ```
 
-脚本以 git 仓库为真值，比对本地空间的技能包与入口 md，落后即覆盖同步并备份旧目录；`--check` 只看不改。真值位置：技能包 `assets/dq-skills-backup.zip`，入口 `harness-init/` 四份 md。
+脚本以 git 仓库为真值，比对本地空间的技能包与入口 md，落后即覆盖同步并备份旧目录；同时校验 `ASSET-MANIFEST` 全项 md5/size 与全部 Spec 编译锁，任一不过退出码非 0。`--check` 只看不改，`--no-verify` 临时跳过校验，`--python <带pyyaml的解释器>` 指定校验解释器。真值位置：技能包 `assets/dq-skills-backup.zip`，入口 `harness-init/` 四份 md。
 
 仓库根 `AGENTS.md` 是平台自动加载的薄引导，四份入口各自含「会话启动强制流程」，完整操作步骤见 `harness-init/HARNESS-SETUP.md`。
 
@@ -46,9 +46,12 @@ python3 scripts/harness_sync.py --harness agents --skills-dir <dir> --instructio
 
 ## 门禁
 
+编译锁唯一真源在 `dq-doc-manage` skill，随 `dq-skills-backup.zip` 分发到各 harness 空间（非仓库根脚本）：
+
 ```bash
-python scripts/compile_spec.py check <spec.md> <spec.yaml>                    # 编译锁零漂移
-python scripts/compile_spec.py doc-sync <需求文档.md> <spec.md> <spec.yaml>    # 需求 → Spec 同步
+python <skill>/scripts/compile_spec.py check <spec.md> <spec.yaml>                    # 编译锁零漂移
+python <skill>/scripts/compile_spec.py doc-sync <需求文档.md> <spec.md> <spec.yaml>    # 需求 → Spec 同步
+python <skill>/scripts/compile_spec.py bind-md5 <spec.md> <spec.yaml>                 # MD 改后重绑锁
 ```
 
 `pytest` / `ruff` / `vitest` / `tsc` / 迁移回滚配对等门禁待本地代码重建后恢复，见 `dq-deploy-skill` 的 `git-workflow.md` §4。

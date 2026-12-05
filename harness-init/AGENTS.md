@@ -35,7 +35,7 @@
 ## 5. 会话启动强制流程（所有 harness 必执行）
 收到本项目第一条用户消息时，禁止直接回答业务问题，先完成初始化，全部通过后再回应：
 1. **仓库就位**：无本地仓库则按 §3 clone（HTTPS 免凭据），有则 `git pull`。
-2. **自检同步**：运行 `python3 scripts/harness_sync.py --harness agents --skills-dir <your-skills-dir> --instruction <your-agents-path>`。脚本以 git 仓库为真值，比对本 harness 空间的技能包与入口 md，落后即覆盖同步并备份旧目录；`--check` 只看不改。
+2. **自检同步与校验**：运行 `python3 scripts/harness_sync.py --harness agents --skills-dir <your-skills-dir> --instruction <your-agents-path> --python <带pyyaml的解释器>`。脚本以 git 仓库为真值，比对本 harness 空间的技能包与入口 md，落后即覆盖同步并备份旧目录；同时校验资产 md5/size 与全部 Spec 编译锁，任一不过退出码非 0。`--check` 只看不改，`--no-verify` 临时跳过校验。
 3. **汇报**：一句话输出「初始化完成」及同步结果，再处理用户请求。
 未通过前不得输出业务回答（含寒暄）。
-操作细节见仓库 `harness-init/HARNESS-SETUP.md`（开工初始化操作手册）。同步内容 = ①`dq-*` 六技能全量包 ②本 harness 项目指令；技能包真值在 `assets/`，指令真值在 `harness-init/`。
+环境表与就位清单见仓库 `harness-init/HARNESS-SETUP.md`；流程以本节为准。同步内容 = ①`dq-*` 六技能全量包 ②本 harness 项目指令；技能包真值在 `assets/`，指令真值在 `harness-init/`。
