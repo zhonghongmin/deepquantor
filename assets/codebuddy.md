@@ -36,18 +36,22 @@
 
 本地工作区为空只说明沙箱未同步代码；仓库以本节坐标为准，clone 后即可开发。
 
+**本地路径（所有 harness 相同，勿改）**：项目真实路径 `D://develop//deepquantor`；中间件共享根 `D://develop`（Node/Python/PostgreSQL/Redis 便携版与 `venvs/`）。启停走项目根 `start-all.bat` / `stop-all.bat`，不在 AI 会话内起长驻服务。
+**云空间（各 harness 自管、不共享）**：skill 目录与项目指令文件位置由各 harness 按自身约定放置；真值都在仓库 `assets/`，开工前用 `harness_sync.py` 同步到本 harness 空间。
+
 ## 4. 资产托管（2026-12-05 起 · 唯一真值）
 
 > 本节覆盖所有 skill 中「从网盘拉取资产 / 上传网盘 / file_id 注册表」的旧口径；同一事实只保留 git 一处。
 
 | 项 | 口径 |
 |---|---|
-| 唯一真值 | 本仓库 `assets/`（`D:\develop\deepquantor\assets\`）；clone/pull 后即为最新资产 |
-| 清单 | `assets/ASSET-MANIFEST.json`：30 项资产的 md5/size 基线；任何增删改必须同步更新清单 |
-| 资产范围 | 需求/设计/数据策略/DDL/决策登记/效果图/PPT/Spec/跟踪表/skill 备份/采集脚本 |
+| 唯一真值 | 本仓库 `assets/`（本地 `D:\develop\deepquantor\assets\`，所有 harness 相同）；clone/pull 后即为最新资产 |
+| 清单 | `assets/ASSET-MANIFEST.json`：全部资产的 md5/size 基线（项数以清单为准）；任何增删改必须同步更新清单 |
+| 资产范围 | 需求/设计/数据策略/DDL/决策登记/效果图/PPT/Spec/跟踪表/skill 备份/采集脚本/开工初始化手册 |
 | 旧网盘 | `dir_id=CEgKZcgndFHV` 停止写入，仅作历史留存；`doc_center_assets.json` 的 file_id 不再作为读取真值 |
 | 读写纪律 | 文档/Spec/tracking 一律直接读写本地 `assets/`；交付 = 代码 + 测试 + compile_spec check（编译锁零漂移）+ 回写 tracking + **git commit/push**，不再「上传网盘」 |
-| skill 升级 | skill 变更重打 `dq-skills-backup.zip` 后同步更新清单并提交 git，不再上传网盘回验 md5 |
+| skill 升级 | skill 变更重打 `dq-skills-backup.zip` 后同步更新清单并提交 git；各 harness 开工由 `harness_sync.py` 拉齐，不再上传网盘回验 md5 |
+| 文档中心发布 | skill 脚本从 git `assets/` 渲染（`build_doc_center.py`）+ 发布（`publish.js`/`lib.js`），脚本在仓库、非平台能力；无发布端点时降级本地 HTML |
 
 冲突裁决以本节为准：`dq-dev-loop` / `dq-doc-manage` 中涉及 `tdrive_fetch.py` / `tdrive_push.py` / file_id 注册表的步骤，在有 git 仓库的场景下一律改走本地 `assets/`。
 
@@ -57,6 +61,7 @@
 2. **自检同步**：运行 `python3 scripts/harness_sync.py --harness <本harness>`（见下方映射）。脚本比对 git 真值（`assets/dq-skills-backup.zip` + 各入口 md）与本地空间，落后即自动覆盖同步并备份旧目录；`--check` 可只看不改。
 3. **汇报**：用一句话输出「初始化完成」及同步结果，再处理用户实际请求。
 未通过前不得输出业务回答（含寒暄）。
+操作细节见仓库 `assets/HARNESS-SETUP.md`（开工初始化操作手册）。
 
 | harness | 入口文件（本文件） | 自检命令 |
 |---|---|---|

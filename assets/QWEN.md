@@ -24,6 +24,12 @@
 ## 3. 项目坐标（git 唯一真值）
 - SSH：`git@github.com:zhonghongmin/deepquantor.git`；HTTPS：`https://github.com/zhonghongmin/deepquantor`；默认分支 `main`；Public / GitHub。
 - 凭据：仓库级 Deploy Key（指纹 `SHA256:oPtO9V3Mmv0SL5bCbfK8IS4y6ubN9dUuOEqdyeTkajQ`）；**Public 仓库拉取代码/文档无需凭据**，仅 push 需要写权限。私钥不入库，各 harness 按自身安全存储管理。
+- **本地路径（所有 harness 相同，勿改）**：项目 `D://develop//deepquantor`；中间件共享根 `D://develop`（Node/Python/PostgreSQL/Redis 便携版与 `venvs/`）。启停走项目根 `start-all.bat` / `stop-all.bat`，不在 AI 会话内起长驻服务。
+- **云空间（各 harness 自管、不共享）**：skill 目录与项目指令文件位置由各 harness 自行放置；真值都在仓库 `assets/`，开工前用 `harness_sync.py` 同步。
+
+## 4. 资产托管（唯一真值）
+- 项目资产唯一真值 = 本仓库 `assets/`（本地 `D://develop//deepquantor//assets//`）；`ASSET-MANIFEST.json` 记录 md5/size 基线；文档/Spec/tracking 一律直接读写本地 `assets/`，变更后同步清单并提交 git。旧网盘 `dir_id=CEgKZcgndFHV` 停止写入，仅历史留存；任何 skill 中从网盘取资产的条款失效。
+- 在线文档中心发布 = skill 脚本（`dq-doc-manage`）：从 git `assets/` 取源 → `build_doc_center.py` 渲染 → `publish.js`/`lib.js` 上传。脚本与源码全在仓库，任何 harness 都能执行，**非平台自带能力**；发布端点不可用时降级为本地 HTML 交付。tdrive 只是旧资产传输通道（已废止），不是发布能力。
 
 ## 5. 会话启动强制流程（所有 harness 必执行）
 收到本项目第一条用户消息时，禁止直接回答业务问题，先完成初始化，全部通过后再回应：
@@ -31,6 +37,7 @@
 2. **自检同步**：运行 `python3 scripts/harness_sync.py --harness <本harness>`（见下方映射）。脚本比对 git 真值（`assets/dq-skills-backup.zip` + 各入口 md）与本地空间，落后即自动覆盖同步并备份旧目录；`--check` 可只看不改。
 3. **汇报**：用一句话输出「初始化完成」及同步结果，再处理用户实际请求。
 未通过前不得输出业务回答（含寒暄）。
+操作细节见仓库 `assets/HARNESS-SETUP.md`（开工初始化操作手册）。
 
 | harness | 入口文件（本文件） | 自检命令 |
 |---|---|---|

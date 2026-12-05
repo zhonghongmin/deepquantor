@@ -9,13 +9,15 @@
 
 ```
 deepquantor/
+├── AGENTS.md                  # 仓库根薄引导：harness 自动加载 + 会话启动流程（真值见 assets/）
 ├── scripts/
 │   ├── compile_spec.py        # 编译锁 check / bind-md5 / doc-sync 闸门
 │   ├── harness_sync.py        # 跨 harness 启动自检同步（skill + 项目指令）
 │   ├── restore-git-credential.sh  # Deploy Key 恢复（幂等）
 │   └── push-github.sh         # 推送回验
-└── assets/                    # 唯一真值：31 项项目资产（需求/设计/DDL/Spec/tracking/skill 备份）
+└── assets/                    # 唯一真值：32 项项目资产（需求/设计/DDL/Spec/tracking/skill 备份）
     ├── ASSET-MANIFEST.json    # 资产清单 + md5/size 基线
+    ├── HARNESS-SETUP.md       # 开工初始化操作手册（所有 harness 通用，唯一操作细节源）
     ├── AGENTS.md              # harness 通用入口（Cursor / Codex / 其它）
     ├── codebuddy.md / QWEN.md / CLAUDE.md  # 各 harness 项目指令（同源同构、各自自包含）
     ├── specs/                 # 3 份当期 Spec（md + spec.yaml）
@@ -33,7 +35,7 @@ python3 scripts/harness_sync.py --harness claude      # Claude Code
 python3 scripts/harness_sync.py --harness agents --skills-dir <dir> --instruction <path>  # Cursor / 其它
 ```
 
-脚本比对 git 真值（`assets/dq-skills-backup.zip` + 各入口 md）与本地空间，落后即覆盖同步并备份旧目录；`--check` 只看不改。四份入口均含「会话启动强制流程」，单独加载即可完成初始化。在线文档中心发布是 WorkBuddy/CodeBuddy 平台可选能力（需 tdrive MCP），其它 harness 只用本地 `assets/`，不回退网盘。
+脚本比对 git 真值（`assets/dq-skills-backup.zip` + 各入口 md）与本地空间，落后即覆盖同步并备份旧目录；`--check` 只看不改。仓库根 `AGENTS.md` 是通用 harness 自动加载入口，四份入口各自含「会话启动强制流程」，完整操作步骤见 `assets/HARNESS-SETUP.md`。本地路径（项目 `D:\develop\deepquantor`、中间件 `D:\develop`）所有 harness 相同；云空间（skill 目录 / 指令文件位置）各 harness 自管。在线文档中心发布 = skill 脚本从 git `assets/` 渲染与发布，脚本在仓库、**非平台自带能力**；端点不可用时降级本地 HTML。
 
 ## 门禁
 
