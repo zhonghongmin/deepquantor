@@ -3,8 +3,8 @@
   "资产数": 27,
   "files": {
     "dq-skills-backup.zip": {
-      "md5": "973975692bfe4985655efc43c6db36ee",
-      "size": 616584,
+      "md5": "06d3b1353a52374594184a4bbee374ed",
+      "size": 616529,
       "cloud_key": "dq-skills-backup.zip"
     },
     "fetch_macro_aux.py": {
@@ -23,8 +23,8 @@
       "cloud_key": "macro_aux_official.json"
     },
     "产品总览.md": {
-      "md5": "d40ec616d0822708c44a736a321616b7",
-      "size": 6222,
+      "md5": "6bae04dab6dff0a8115a4535231b0412",
+      "size": 6207,
       "cloud_key": "产品总览.md"
     },
     "客户端效果图.html": {
@@ -118,23 +118,23 @@
       "cloud_key": "specs/微观数据页开发Spec-2026.12.03.spec.yaml"
     },
     "tracking/M1因子实验室开发-2026.12.01.md": {
-      "md5": "f9dd1a1a49ab2385377e36a436e746a8",
-      "size": 4482,
+      "md5": "7d5ede7e471eebf8b3aa59bbfbf168be",
+      "size": 3973,
       "cloud_key": "tracking/M1因子实验室开发-2026.12.01.md"
     },
     "tracking/全量需求跟踪-2026.11.19.md": {
-      "md5": "6f4e192c4754aa2733b0d92ed3db0d8d",
-      "size": 16963,
+      "md5": "6715955e65c5b2ee23a8637f41593cf6",
+      "size": 16988,
       "cloud_key": "tracking/全量需求跟踪-2026.11.19.md"
     },
     "tracking/宏观数据观察页改造-2026.11.28.md": {
-      "md5": "c11a31ea6cca7bfd4d1a2cfb50630d02",
-      "size": 6668,
+      "md5": "780e3383acd98b80c96ed524f4b324b1",
+      "size": 6112,
       "cloud_key": "tracking/宏观数据观察页改造-2026.11.28.md"
     },
     "tracking/微观数据页开发-2026.12.03.md": {
-      "md5": "a19e9c2198219ba8e30ab754954c2465",
-      "size": 9747,
+      "md5": "29fc1fa5ac928717309ea1fccc1a90b7",
+      "size": 9270,
       "cloud_key": "tracking/微观数据页开发-2026.12.03.md"
     }
   }
