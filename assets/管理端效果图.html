@@ -908,8 +908,7 @@
 <option value="">全部</option><option>宏观</option><option>中观</option><option>微观</option>
 </select></span>
 <input id="dmKw" placeholder="搜索数据项 / 字段…" style="min-width:190px;" type="text"/>
-<button class="btn sm" id="dNewItem">新增数据项</button>
-<span class="right">共 <b id="dmShown">—</b> 项</span>
+<span class="right">共 <b id="dmShown">—</b> 项 · 本期取消「新增数据项」，新增须走需求条目流程</span>
 </div>
 <div class="card">
 <h3>② 数据项配置 · 来源 / 归属任务</h3>
@@ -974,32 +973,83 @@
 </div>
 </div>
 </section>
-<!-- ===== Micro Admin（微观管理：骨架占位，逻辑与宏观不同，待用户设计） ===== -->
+<!-- ===== Micro Admin（微观管理：数据项 / 定时任务 / 风控规则，独立于宏观） ===== -->
 <section class="section" id="microadmin">
-<div class="page-h"><b>微观管理 · 数据项 / 定时任务 / 规则配置</b>
-<span style="margin-left:auto;color:var(--muted);font-size:12px;">与宏观管理逻辑不同 · 独立数据表设计</span></div>
+<div class="page-h"><b>微观管理 · 数据项 / 定时任务 / 风控规则</b>
+<span style="margin-left:auto;color:var(--muted);font-size:12px;">与宏观管理逻辑不同 · 独立数据表设计 · 数据取自本地实库</span></div>
 <div class="tabs" id="maTabs">
 <button class="active" data-mtab="items">数据项</button>
 <button data-mtab="jobs">定时任务</button>
-<button data-mtab="alerts">规则配置</button>
+<button data-mtab="rules">风控规则</button>
 </div>
+
+<!-- ① 数据项：增量更新 + 单列数据项（五卡底层项），无「新增数据项」 -->
 <div id="maTab-items">
+<div class="stat-strip" style="margin-top:-4px;">
+<span class="it"><span>监测</span><b class="n" id="miTotal">9</b><span>项</span></span>
+<span class="vline"></span>
+<span class="it"><i class="dot ok"></i><span>正常</span><b class="n green" id="miOk">9</b><span>项</span></span>
+<span class="vline"></span>
+<span class="it"><i class="dot warn"></i><span>待补</span><b class="n amber" id="miGap">0</b><span>项</span></span>
+<span class="tip" id="miStamp">数据截至 2026-12-01 收盘</span>
+</div>
+<div class="dl-bar">
+<button class="btn sm grow" id="miUpdAll">⟳ 增量更新（T+1 05:00 取 T 日数据）</button>
+<span class="grp" id="miUpdHint"></span>
+<span class="right">从「投研 → 微观数据」迁入 · 日频增量 · 幂等跳过 · 不写空值</span>
+</div>
 <div class="card">
-<div style="padding:34px 18px;text-align:center;color:var(--muted2);">
-<div style="font-size:34px;margin-bottom:10px;">⊞</div>
-<b style="color:var(--text);font-size:14px;">微观管理 · 数据项（待设计）</b>
-<div style="margin-top:8px;font-size:12.5px;line-height:1.7;">微观层数据项与宏观层<b>逻辑不同、独立数据表</b>：来源为个股 / 行业日频行情与财务，非宏观发布日历口径。<br>用户完成微观管理设计后再填真实数据与字段，本页暂为结构占位。</div>
+<div class="sec-bar" style="margin:0 0 8px;"><h3>微观数据项（五卡底层项单列）</h3><span class="sec-sub">复用宏观的 GDP_TTM / 10Y 国债不单列 · 每项含真实末值与期次</span></div>
+<div class="dl-bar" style="padding:0 0 8px;">
+<span class="grp">所属卡片 <select id="miCard" style="min-width:160px;"><option value="">全部</option><option>巴菲特指标</option><option>融资杠杆率</option><option>成交杠杆率</option><option>股债性价比</option><option>全市场拥挤度</option></select></span>
+<input id="miKw" placeholder="搜索数据项 / 编码…" style="min-width:180px;" type="text"/>
+<span class="right">共 <b id="miShown">9</b> 项 · 宏观项复用不重复采集</span>
+</div>
+<table id="miTbl">
+<thead><tr><th>数据项</th><th>编码</th><th>所属卡片</th><th>频率</th><th>数据来源</th><th>库内最新期次</th><th>真实末值</th><th>单位</th><th>状态</th></tr></thead>
+<tbody><!-- JS 注入 --></tbody>
+</table>
+<div class="mtip" style="margin:10px 0 0;">「新增数据项」功能本期取消：微观数据项为五卡固定底层口径，新增须走需求条目流程改口径源，不在页面手填。</div>
 </div>
 </div>
-</div>
+
+<!-- ② 定时任务：T+1 05:00 取 T 日 -->
 <div id="maTab-jobs" style="display:none;">
-<div class="card"><div style="padding:34px 18px;text-align:center;color:var(--muted2);"><div style="font-size:34px;margin-bottom:10px;">⏱</div><b style="color:var(--text);font-size:14px;">微观管理 · 定时任务（待设计）</b><div style="margin-top:8px;font-size:12.5px;">独立于宏观任务表，按微观数据源接口 / 页面聚合。</div></div></div>
+<div class="dl-bar">
+<button class="btn sm" id="miJobNew">＋ 新增定时任务</button>
+<span class="right">共 <b id="miJobShown">3</b> 个任务 · T+1 日凌晨 05:00 取 T 日数据 · 独立任务表（与宏观不同）</span>
 </div>
-<div id="maTab-alerts" style="display:none;">
-<div class="card"><div style="padding:34px 18px;text-align:center;color:var(--muted2);"><div style="font-size:34px;margin-bottom:10px;">⚑</div><b style="color:var(--text);font-size:14px;">微观管理 · 规则配置（待设计）</b><div style="margin-top:8px;font-size:12.5px;">独立于宏观规则表，数据项取自微观层已接入数据。</div></div></div>
+<div class="card">
+<table id="miJobTbl">
+<thead><tr><th>任务</th><th>数据来源</th><th>覆盖数据项</th><th>执行时点</th><th>取数口径</th><th>最近执行</th><th>状态</th><th style="text-align:right;">操作</th></tr></thead>
+<tbody><!-- JS 注入 --></tbody>
+</table>
+<div class="mtip" style="margin:10px 0 0;">T+1 语义：交易日 T 收盘后次日 05:00 拉取 T 日行情 / 两融 / 成交额；非交易日跳过。来源与数据项「数据来源」一致。</div>
+</div>
+</div>
+
+<!-- ③ 风控规则：指标权重 1-5 分 + 加权平均总分分档 -->
+<div id="maTab-rules" style="display:none;">
+<div class="stat-strip" style="margin-top:-4px;">
+<span class="it"><span>综合风控总分</span><b class="n" id="miScore" style="color:var(--navy);">—</b><span>/ 5</span></span>
+<span class="vline"></span>
+<span class="it"><span>结论档</span><b class="n" id="miTier" style="color:var(--navy);">—</b></span>
+<span class="tip">总分 = Σ(指标档位分 × 权重) ÷ Σ权重 · 1≤分&lt;2 极低 / 2≤分&lt;3 低 / 3≤分&lt;4 中 / 4≤分&lt;5 高 / 5 极高</span>
+</div>
+<div class="dl-bar">
+<button class="btn sm" id="miRuleEdit">⚙ 配置指标权重</button>
+<span class="right">共 <b id="miRuleCnt">5</b> 个指标 · 权重 1（最低）~5（最高）· 档位分由现有五档分档配置映射</span>
+</div>
+<div class="card">
+<table id="miRuleTbl">
+<thead><tr><th>指标</th><th>当前档位</th><th>档位分（1-5）</th><th>权重（1-5）</th><th>加权贡献</th><th style="text-align:right;">操作</th></tr></thead>
+<tbody><!-- JS 注入 --></tbody>
+</table>
+<div class="mtip" style="margin:10px 0 0;">综合风控仅用于风险提示强度展示，不出仓位信号、不触发调仓（D-25）；档位由分档配置读取，权重在本表配置。与宏观预警规则完全不同源。</div>
+</div>
 </div>
 </section>
-<!-- ===== Research ===== -->
+<!-- ===== Research ===== --><!-- ===== Research ===== -->
 <section class="section" id="research">
 <div class="tabs" id="resTabs">
 <button class="active" data-t="sig">信号视图</button>
@@ -1097,7 +1147,7 @@
 </div>
 <div class="alert-log" id="alertLog"><!-- JS 注入：仅命中时的日志提醒 --></div>
 
-</section><section class="section" id="micro"><div class="page-h"><b>微观数据 · 市场观察与行业选择</b> <span>批次 MI-2026-11-10 · 数据截至 2026-11-07 收盘 · 中观 ⏸ 暂缓 · skipped · 候选清单 · 未总装</span>
+</section><section class="section" id="micro"><div class="page-h"><b>微观数据 · 市场观察与行业选择</b> <span>批次 MI-2026-11-10 · 数据截至 2026-11-07 收盘 · 中观 ⏸ 暂缓 · skipped · 候选清单 · 未总装</span> <span style="margin-left:auto;color:var(--muted);font-size:12px;">数据增量更新入口已移至「微观管理」页</span>
 <span style="margin-left:auto;display:inline-flex;gap:12px;align-items:center;"><a href="#strategy" style="font-size:12px;color:var(--blue,#0060C0);text-decoration:none;font-weight:600;">查看因子定义 →</a><a href="#advice" style="font-size:12px;color:var(--blue,#0060C0);text-decoration:none;font-weight:600;">查看投资建议 →</a></span></div>
 
 <div class="sec-bar"><h3>◈ 微观数据观察 · 近 1 年日频走势</h3><span class="sec-sub">5 张走势卡片（含全市场拥挤度真实序列）· 每个交易日一个观测点 · 真实数据 · 截至 2026-12-01</span><span class="mt-states" id="mtStates"><button data-st="ok" class="on">正常</button><button data-st="loading">加载中</button><button data-st="empty">空态</button><button data-st="error">错误</button></span></div>
@@ -2017,7 +2067,8 @@ dmTb.addEventListener('click',e=>{
       },'确认删除并清除数据');
   }
 });
-document.getElementById('dNewItem').onclick=()=>openModal('新增数据项',itemForm(null),()=>saveItem(null));
+/* 「新增数据项」本期取消：数据项字典变更须走需求条目流程，不在页面手填。
+   itemForm/saveItem 保留供「编辑数据项」复用；下方仅绑定编辑/删除，不再绑定新增。 */
 
 /* ---------- 定时任务：新增 / 编辑 / 删除 / 立即执行 ---------- */
 function jobForm(id){
@@ -2087,15 +2138,108 @@ document.querySelectorAll('#dmTabs button').forEach(btn=>{
     else dmRender();
   };
 });
-/* 微观管理 tab 切换（骨架占位） */
+/* ============ 微观管理（独立于宏观：数据项 / 定时任务 / 风控规则） ============ */
+/* 真实数据：五卡底层数据项。末值取本地实库真实序列（MT_SERIES，243 交易日，截至 2026-12-01）；
+   复用宏观的 GDP_TTM / BOND10Y_YIELD 在 market.macro_indicator 有真实序列，不重复采集、不单列。 */
+const miItems=[
+ {id:'ALL_MKTCAP',  nm:'全 A 市值（沪+深+京）', card:'巴菲特指标',   freq:'日频', src:'akshare',    period:'2026-12-01', val:'1,014,894', unit:'亿元', st:'正常'},
+ {id:'GDP_TTM',     nm:'名义 GDP 滚动12月(TTM)', card:'巴菲特指标',   freq:'日频', src:'复用宏观',   period:'2026-12-02', val:'1,458,983', unit:'亿元', st:'复用'},
+ {id:'FIN_BAL',     nm:'沪深两市融资余额',       card:'融资杠杆率',   freq:'日频', src:'akshare',    period:'2026-12-01', val:'21,796',   unit:'亿元', st:'正常'},
+ {id:'FLOAT_CAP',   nm:'沪深两市流通市值',       card:'融资杠杆率',   freq:'日频', src:'akshare',    period:'2026-12-01', val:'888,483',  unit:'亿元', st:'正常'},
+ {id:'FIN_BUY',     nm:'沪深两市融资买入额',     card:'成交杠杆率',   freq:'日频', src:'akshare',    period:'2026-12-01', val:'1,969',    unit:'亿元', st:'正常'},
+ {id:'AMOUNT',      nm:'沪深两市成交金额',       card:'成交杠杆率',   freq:'日频', src:'akshare',    period:'2026-12-01', val:'19,022',   unit:'亿元', st:'正常'},
+ {id:'EARN_YIELD',  nm:'盈利收益率（沪市PE倒数）',card:'股债性价比',  freq:'日频', src:'派生(PE)',    period:'2026-12-01', val:'6.21',     unit:'%',    st:'正常'},
+ {id:'BOND10Y_YIELD',nm:'10Y 中债国债收益率',    card:'股债性价比',   freq:'日频', src:'复用宏观',   period:'2026-12-02', val:'1.56',     unit:'%',    st:'复用'},
+ {id:'INDUSTRY_AMT',nm:'申万一级行业成交额(Top5+全市场)',card:'全市场拥挤度',freq:'日频', src:'akshare', period:'2026-12-01', val:'9,299 / 18,725',unit:'亿元', st:'正常'}
+];
+/* 真实任务：T+1 凌晨 05:00 取 T 日数据；同一接口/页面归一个任务 */
+const miJobs=[
+ {id:'mi-daily-market',nm:'微观日频行情与成交采集',src:'akshare',cron:'0 5 * * *',when:'T+1 05:00（取 T 日）',items:'沪深两市融资余额，沪深两市流通市值，沪深两市融资买入额，沪深两市成交金额，申万一级行业成交额(Top5+全市场)',last:'12-02 05:00',res:'✓ 5 项已落库'},
+ {id:'mi-daily-valuation',nm:'微观估值派生采集',src:'akshare / 派生',cron:'15 5 * * *',when:'T+1 05:15（取 T 日）',items:'盈利收益率（沪市PE倒数）',last:'12-02 05:15',res:'✓ 1 项已落库'},
+ {id:'mi-daily-cap',nm:'微观市值采集',src:'akshare',cron:'30 5 * * *',when:'T+1 05:30（取 T 日）',items:'全 A 市值（沪+深+京）',last:'12-02 05:30',res:'✓ 1 项已落库'}
+];
+/* 风控规则：5 维度档位分（1-5）+ 权重（1-5），总分加权平均。
+   当前档位取 RISK_CFG 结论档（巴菲特中/融资杠杆极高/成交杠杆极高/股债性价比低/拥挤度高）。 */
+const TIER_SCORE={'极低':1,'低':2,'中':3,'高':4,'极高':5};
+const SCORE_TIER=s=>s<2?'极低':s<3?'低':s<4?'中':s<5?'高':'极高';
+let miRules=[
+ {key:'buffett',   nm:'巴菲特指标',   tier:'中',   w:3},
+ {key:'fin_lev',   nm:'融资杠杆率',   tier:'极高', w:4},
+ {key:'deal_lev',  nm:'成交杠杆率',   tier:'极高', w:4},
+ {key:'erp',       nm:'股债性价比',   tier:'低',   w:3},
+ {key:'crowd_conc',nm:'全市场拥挤度', tier:'高',   w:5}
+];
+const miEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function miItemsRender(){
+  const card=document.getElementById('miCard').value, kw=document.getElementById('miKw').value.trim().toLowerCase();
+  const rows=miItems.filter(r=>(!card||r.card===card)&&(!kw||(r.nm+r.id).toLowerCase().includes(kw)));
+  document.querySelector('#miTbl tbody').innerHTML=rows.map(r=>
+    '<tr><td><b>'+miEsc(r.nm)+'</b></td><td class="mono">'+miEsc(r.id)+'</td><td>'+miEsc(r.card)+'</td>'
+    +'<td>'+miEsc(r.freq)+'</td><td><span class="pill">'+miEsc(r.src)+'</span></td><td class="mono">'+miEsc(r.period)+'</td>'
+    +'<td class="mono" style="color:var(--navy);">'+miEsc(r.val)+'</td><td class="mono">'+miEsc(r.unit)+'</td>'
+    +'<td><span class="lv '+(r.st==='正常'?'on':'')+'">'+miEsc(r.st)+'</span></td></tr>').join('');
+  document.getElementById('miShown').textContent=rows.length;
+  document.getElementById('miTotal').textContent=miItems.length;
+  document.getElementById('miOk').textContent=miItems.filter(r=>r.st==='正常').length;
+}
+function miJobsRender(){
+  document.querySelector('#miJobTbl tbody').innerHTML=miJobs.map(j=>
+    '<tr><td><b>'+miEsc(j.nm)+'</b><div style="color:var(--muted2);font-size:11px;">'+miEsc(j.id)+'</div></td>'
+    +'<td><span class="pill">'+miEsc(j.src)+'</span></td><td style="font-size:12px;">'+miEsc(j.items)+'</td>'
+    +'<td class="mono">'+miEsc(j.when)+'</td><td class="mono">'+miEsc(j.cron)+'</td>'
+    +'<td class="mono">'+miEsc(j.last)+'</td><td>'+miEsc(j.res)+'</td>'
+    +'<td style="text-align:right;white-space:nowrap;"><button class="btn ghost sm" disabled style="padding:4px 9px;color:var(--muted2);">编辑</button></td></tr>').join('');
+  document.getElementById('miJobShown').textContent=miJobs.length;
+}
+function miRulesRender(){
+  const num=miRules.reduce((a,r)=>a+TIER_SCORE[r.tier]*r.w,0);
+  const den=miRules.reduce((a,r)=>a+r.w,0);
+  const score=num/den, tier=SCORE_TIER(score);
+  document.querySelector('#miRuleTbl tbody').innerHTML=miRules.map(r=>{
+    const sc=TIER_SCORE[r.tier];
+    return '<tr><td><b>'+miEsc(r.nm)+'</b></td><td><span class="lv">'+miEsc(r.tier)+'</span></td>'
+      +'<td class="mono" style="color:var(--navy);">'+sc+'</td>'
+      +'<td class="mono">'+r.w+'</td><td class="mono">'+(sc*r.w)+'</td>'
+      +'<td style="text-align:right;"><button class="btn ghost sm mi-w-edit" data-k="'+r.key+'" style="padding:4px 9px;">改权重</button></td></tr>';
+  }).join('');
+  document.getElementById('miScore').textContent=score.toFixed(2);
+  document.getElementById('miTier').textContent=tier;
+  document.getElementById('miRuleCnt').textContent=miRules.length;
+}
+document.querySelector('#miRuleTbl tbody').addEventListener('click',e=>{
+  const b=e.target.closest('.mi-w-edit'); if(!b)return;
+  const r=miRules.find(x=>x.key===b.dataset.k); if(!r)return;
+  openModal('配置权重 · '+r.nm,
+    field('指标',`<div class="mono">${miEsc(r.nm)} · 当前档位 ${miEsc(r.tier)}（${TIER_SCORE[r.tier]} 分）</div>`)+
+    field('权重（1 最低 ~ 5 最高）',`<input type="number" id="mi_w" min="1" max="5" step="1" value="${r.w}">`)+
+    `<div class="mtip">总分 = Σ(档位分 × 权重) ÷ Σ权重。档位由风险分档配置读取，本表只配权重。</div>`,
+    ()=>{const el=document.getElementById('mi_w');const w=parseInt(el.value,10);
+      if(!(w>=1&&w<=5)){toast('权重须为 1~5 的整数。');return false;} r.w=w;miRulesRender();toast(`${r.nm} 权重已设为 ${w}。`);});
+});
+/* 微观「增量更新」：演示态，只更新页面时点，不写库（真实实现调微观采集接口 T+1 口径） */
+document.getElementById('miUpdAll').onclick=function(btn){
+  const b=this;b.disabled=true;const old=b.textContent;b.textContent='增量更新中…';
+  setTimeout(()=>{b.disabled=false;b.textContent=old;
+    document.getElementById('miStamp').textContent='数据截至 '+new Date().toISOString().slice(0,10)+' 收盘（演示）';
+    toast('微观数据增量更新已提交（T+1 05:00 口径，演示态未写库）。');},1200);
+};
+/* 定时任务新增 / 权重批量配置按钮：效果图演示态，给出明确提示（暂不开发） */
+document.getElementById('miJobNew').onclick=()=>toast('定时任务新增为演示占位：任务按 T+1 05:00 口径固定，配置功能暂未开发。');
+document.getElementById('miRuleEdit').onclick=()=>toast('请点表格每行「改权重」逐个配置（1~5 分）；批量配置为演示占位。');
+document.getElementById('miCard').onchange=miItemsRender;
+document.getElementById('miKw').oninput=miItemsRender;
+/* tab 切换：items / jobs / rules，切换时按需渲染 */
 document.querySelectorAll('#maTabs button').forEach(btn=>{
   btn.onclick=()=>{
     document.querySelectorAll('#maTabs button').forEach(x=>x.classList.toggle('active',x===btn));
-    ['items','jobs','alerts'].forEach(k=>{
+    ['items','jobs','rules'].forEach(k=>{
       const el=document.getElementById('maTab-'+k); if(el)el.style.display=btn.dataset.mtab===k?'':'none';
     });
+    if(btn.dataset.mtab==='jobs')miJobsRender();
+    if(btn.dataset.mtab==='rules')miRulesRender();
   };
 });
+miItemsRender();miJobsRender();miRulesRender();
 /* 机构下拉初始化 */
 document.getElementById('jbOrg').innerHTML='<option value="">全部</option>'+[...new Set(jobs.map(j=>j.src||''))].filter(Boolean).map(o=>`<option>${o}</option>`).join('');
 dmRender(); jbRender();
