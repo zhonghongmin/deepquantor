@@ -20,7 +20,7 @@ deepquantor/
 ├── dq-doc-manage/scripts/compile_spec.py  # 编译锁真源（compile/check/bind-md5/doc-sync），随 skill 包分发
 └── assets/                    # 项目资产唯一真值：27 项（需求/设计/DDL/Spec/tracking/skill 备份）
     ├── ASSET-MANIFEST.json    # 资产清单 + md5/size 基线
-    ├── dq-skills-backup.zip   # 六技能全量包，harness_sync 的 skill 真源
+    ├── dq-skills-backup.zip   # 当前 2 个 dq-* 技能全量包，harness_sync 的 skill 真源
     ├── specs/                 # 3 份当期 Spec（md + spec.yaml）
     └── tracking/              # 全量跟踪表 + 3 张当期表
 ```

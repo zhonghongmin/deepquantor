@@ -68,4 +68,4 @@
 | 千问 / Qwen Code | `QWEN.md` | `python3 scripts/harness_sync.py --harness qwen`（contextFileName 指向本文件） |
 | Trae | `trae.md` | `python3 scripts/harness_sync.py --harness trae --skills-dir <dir> --instruction <path>` |
 
-同步内容 = ①`dq-*` 六技能全量包（真值 `assets/dq-skills-backup.zip`）②该 harness 的项目指令（真值 `harness-init/`）。skill 目录名后缀差异由脚本 `--suffix` 归一。任何入口单独加载都能完成自检，不依赖另一份文件。
+同步内容 = ①`dq-*` 技能全量包（当前 2 个，真值 `assets/dq-skills-backup.zip`）②该 harness 的项目指令（真值 `harness-init/`）。skill 目录名后缀差异由脚本 `--suffix` 归一。任何入口单独加载都能完成自检，不依赖另一份文件。

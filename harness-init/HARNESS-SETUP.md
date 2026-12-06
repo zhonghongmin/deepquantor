@@ -49,7 +49,7 @@
 
 - [ ] 本地仓库与 `origin/main` 同步
 - [ ] 本 harness 入口文件已就位且为最新（与 `harness-init/` 对应入口 md5 一致）
-- [ ] 六个 `dq-*` skill 已同步到本 harness 空间，门禁脚本齐备
+- [ ] 当前 2 个 `dq-*` skill（`dq-dev-loop` / `dq-doc-manage`）已同步到本 harness 空间，门禁脚本齐备
 - [ ] `harness_sync.py` 自检退出码 0（资产 md5 全绿 + Spec 编译锁通过）
 - [ ] 已向用户汇报「初始化完成」
 
