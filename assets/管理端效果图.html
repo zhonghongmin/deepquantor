@@ -396,20 +396,43 @@
   .modal{position:fixed;inset:0;background:rgba(15,32,50,.42);display:none;align-items:flex-start;justify-content:center;
     z-index:100;padding:60px 16px;overflow:auto;}
   .modal.on{display:flex;}
-  .modal-box{background:#fff;border-radius:12px;width:560px;max-width:100%;box-shadow:0 18px 48px rgba(0,48,88,.24);}
+  .modal-box{background:#fff;border-radius:12px;width:600px;max-width:100%;box-shadow:0 18px 48px rgba(0,48,88,.24);}
   .modal-h{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);}
   .modal-h h3{font-size:15px;color:var(--navy);}
   .modal-h .x{background:none;border:none;font-size:18px;color:var(--muted);cursor:pointer;line-height:1;}
-  .modal-b{padding:6px 20px 8px;max-height:64vh;overflow:auto;}
+  .modal-b{padding:6px 20px 8px;max-height:calc(100vh - 150px);overflow-y:auto;overflow-x:hidden;}
   .modal-f{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--line);}
   .mf{padding:11px 0;border-bottom:1px solid var(--line2);}
   .mf:last-child{border-bottom:none;}
   .mf label{display:block;font-size:12.5px;font-weight:600;color:var(--text);margin-bottom:6px;}
   .mf label i{color:var(--red);font-style:normal;}
-  .mf input,.mf select{width:100%;box-sizing:border-box;}
+  .mf>input,.mf>select{width:100%;box-sizing:border-box;max-width:100%;}
+  /* 触发条件行控件嵌在 #f_condBox 内，不套用全宽，按 inline 固定宽度单行显示 */
+  #f_condBox input,#f_condBox select{flex:0 0 auto;box-sizing:border-box;}
+  #f_n{width:52px!important;min-width:0!important;flex:0 0 52px!important;}
+  #f_op{width:64px!important;min-width:0!important;flex:0 0 64px!important;}
+  #f_val{width:70px!important;min-width:0!important;flex:0 0 70px!important;}
+  /* 去数字上下微调箭头（触发条件单行、无拉框） */
+  input[type=number]{-moz-appearance:textfield;appearance:textfield;}
+  input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
   .mhint{color:var(--muted2);font-size:11.5px;margin-top:4px;}
+  /* 启用开关（宏观/微观规则通用） */
+  .sw{position:relative;display:inline-block;width:36px;height:20px;vertical-align:middle;cursor:pointer;}
+  .sw input{opacity:0;width:0;height:0;}
+  .sw-track{position:absolute;inset:0;background:#c6ced8;border-radius:20px;transition:background .2s;}
+  .sw-track:before{content:"";position:absolute;width:14px;height:14px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform .2s;}
+  .sw input:checked+.sw-track{background:var(--green,#2e9b57);}
+  .sw input:checked+.sw-track:before{transform:translateX(16px);}
+  .sw-lbl{font-size:12px;margin-left:6px;color:var(--muted);vertical-align:middle;}
   .mtip{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12px;
     color:var(--muted);line-height:1.6;margin:12px 0 4px;}
+  /* 执行日志摘要：可点击展开最近 10 次记录 */
+  .log-link{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left;
+    text-decoration:underline dotted var(--line);text-underline-offset:3px;}
+  .log-link:hover{color:var(--blue);}
+  .log-tb{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed;}
+  .log-tb th,.log-tb td{border-bottom:1px solid var(--line2);padding:6px 8px;text-align:left;word-break:break-all;}
+  .log-tb th{background:var(--bg);color:var(--muted);font-weight:600;}
   /* ================= 响应式：平板与手机 ================= */
   .navToggle{display:none;align-items:center;justify-content:center;width:34px;height:34px;margin-right:10px;
     background:none;border:1px solid var(--line);border-radius:8px;color:var(--navy);cursor:pointer;
@@ -853,7 +876,7 @@
 <!-- ===== Macro Admin（原运维监控 + 数据管理合并；数据管理导航取消） ===== -->
 <section class="section" id="macroadmin">
 <div class="page-h">
-<b>宏观管理 · 数据项 / 定时任务 / 规则配置</b>
+<b>宏观管理 · 数据项 / 定时任务 / 预警规则</b>
 <span class="ma-actions" style="margin-left:auto;display:inline-flex;gap:8px;align-items:center;">
 <button class="btn sm" id="macroUpdate" onclick="macroUpdateData(this)">⟳ 更新数据</button>
 <button class="btn ghost sm" id="mRefresh">刷新元数据</button></span>
@@ -861,10 +884,9 @@
 <div class="tabs" id="dmTabs">
 <button class="active" data-dtab="items">数据项</button>
 <button data-dtab="jobs">定时任务</button>
-<button data-dtab="alerts">规则配置</button>
-<button data-dtab="riskcfg">风险分档配置</button>
+<button data-dtab="alerts">预警规则</button>
 </div>
-<!-- ---------- 数据项（运维监控整体并入） ---------- -->
+<!-- ---------- 数据项（单表：落后 X 期为一列） ---------- -->
 <div id="dmTab-items">
 <div class="stat-strip" style="margin-top:-4px;">
 <span class="it"><span>监测</span><b class="n" id="mTotal">—</b><span>项</span></span>
@@ -875,7 +897,7 @@
 <span class="it" id="mBadWrap" style="display:none;margin-left:16px;"><i class="dot bad"></i><span>其中</span><b class="n red" id="mBad">0</b><span>项无任何数据</span></span>
 <span class="tip" id="mStamp">数据截至 —</span>
 </div>
-<div style="font-size:11.5px;color:var(--muted2);margin:-4px 0 10px;line-height:1.5;">落后 X 期为<b>效果图演示推算值</b>（当前时间减公布时间推应落库期次）；实库 <code>gap_periods</code> 当前均为 0。数据项 / 来源 / 期次 / 任务 / 规则取自本地 PG 实库。</div>
+<div style="font-size:11.5px;color:var(--muted2);margin:-4px 0 10px;line-height:1.5;">落后 X 期为<b>效果图演示推算值</b>（当前时间减公布时间推应落库期次）；实库 <code>gap_periods</code> 当前均为 0。数据项 / 期次 / 任务 / 规则取自本地 PG 实库；数据来源、接口 / 页面统一在「定时任务」查看。</div>
 <div class="dl-bar">
 <button class="btn sm grow" id="mUpdAll">增量下载全部待补</button>
 <span class="grp" id="mUpdHint"></span>
@@ -885,56 +907,35 @@
 <div id="mProgTxt">准备中…</div>
 <div class="bar"><i id="mProgBar"></i></div>
 </div>
-<!-- ① 采集状态（原运维监控） -->
-<div class="card" style="margin-bottom:16px;">
-<h3>① 采集状态 · 库内期次与落后判定</h3>
-<table id="macroTbl">
-<thead><tr><th>数据项</th><th>频率</th><th>库内最新期次</th><th>公布时间</th><th title="以当前时间减公布时间推算应落库期次，晚于库内期次即落后">落后 X 期 ⓘ</th><th>最近采集时间</th><th>状态</th></tr></thead>
-<tbody><!-- JS 注入 --></tbody>
-</table>
-</div>
-<!-- ② 数据项配置 -->
 <div class="dl-bar">
-<span class="grp">类别
-              <select id="dmCat" style="min-width:120px;">
-<option value="">全部</option><option>国内宏观</option><option>海外宏观</option>
-</select></span>
-<span class="grp">频率
-              <select id="dmFreq" style="min-width:96px;">
-<option value="">全部</option><option>日频</option><option>周频</option><option>月频</option><option>季频</option>
-</select></span>
-<span class="grp">因子层级
-              <select id="dmLayer" style="min-width:96px;">
-<option value="">全部</option><option>宏观</option><option>中观</option><option>微观</option>
-</select></span>
-<input id="dmKw" placeholder="搜索数据项 / 字段…" style="min-width:190px;" type="text"/>
-<span class="right">共 <b id="dmShown">—</b> 项 · 本期取消「新增数据项」，新增须走需求条目流程</span>
+<span class="grp">类别 <select id="dmCat" style="min-width:120px;"><option value="">全部</option><option>国内宏观</option><option>海外宏观</option></select></span>
+<span class="grp">频率 <select id="dmFreq" style="min-width:96px;"><option value="">全部</option><option>日频</option><option>周频</option><option>月频</option><option>季频</option></select></span>
+<input id="dmKw" placeholder="搜索数据项 / 编码…" style="min-width:190px;" type="text"/>
+<span class="right">共 <b id="dmShown">—</b> 项 · 不支持新增 / 编辑 / 删除，口径变更直接改代码</span>
 </div>
 <div class="card">
-<h3>② 数据项配置 · 来源 / 归属任务</h3>
 <table id="dmTbl">
-<thead><tr><th>数据项</th><th>编码</th><th>频率</th><th>因子层级</th><th>数据来源</th><th>公布时间</th><th>归属任务</th><th>已落库</th><th style="text-align:right;">操作</th></tr></thead>
+<thead><tr><th>数据项</th><th>编码</th><th>频率</th><th>公布时间</th><th>归属任务</th><th>库内最新期次</th><th>落后期数</th></tr></thead>
 <tbody><!-- JS 注入 --></tbody>
 </table>
+<div class="mtip" style="margin:10px 0 0;">「落后期数」按当前时间减公布时间推算；<b>因子层级</b>列已取消（已按宏观 / 微观分表）。数据项不支持页面新增 / 编辑 / 删除，口径变更直接改代码。</div>
 </div>
 </div>
-<!-- ---------- 定时任务 ---------- -->
+<!-- ---------- 定时任务（按接口拆分 + 执行日志摘要） ---------- -->
 <div id="dmTab-jobs" style="display:none;">
 <div class="dl-bar">
-<span class="grp">数据来源
-              <select id="jbOrg" style="min-width:150px;"><option value="">全部</option></select></span>
-<button class="btn sm" id="jbNew">新增定时任务</button>
-<span class="right">共 <b id="jbShown">—</b> 个任务 · 同一接口或同一页面可获取的归为一个任务</span>
+<span class="grp">数据来源 <select id="jbOrg" style="min-width:150px;"><option value="">全部</option></select></span>
+<span class="right">共 <b id="jbShown">—</b> 个任务 · 同一接口 / 页面可获取的才归为一个任务 · 不支持新增（改代码）</span>
 </div>
 <div class="card">
 <table id="jbTbl">
-<thead><tr><th>任务</th><th>数据来源</th><th>覆盖数据项</th><th>执行时点</th><th>下次执行</th><th>最近执行</th><th style="text-align:right;">操作</th></tr></thead>
+<thead><tr><th>任务</th><th>数据来源</th><th>接口 / 页面</th><th>执行时点</th><th>下次执行</th><th>最近执行</th><th>执行日志（摘要）</th><th style="text-align:right;">操作</th></tr></thead>
 <tbody><!-- JS 注入 --></tbody>
 </table>
+<div class="mtip" style="margin:10px 0 0;">每个任务绑定<b>单一接口 / 页面</b>：如 GDP 与 CPI 均来自 akshare 但为两个接口，分两个任务——避免一个失败全部重取。最近执行只显示成功 / 失败，失败展示原因；详情见执行日志摘要。</div>
 </div>
 </div>
-
-<!-- ---------- 预警规则配置 ---------- -->
+<!-- ---------- 预警规则 ---------- -->
 <div id="dmTab-alerts" style="display:none;">
 <div class="dl-bar">
 <button class="btn sm" id="aNewRule">＋ 新增规则</button>
@@ -947,88 +948,62 @@
 </table>
 </div>
 </div>
-
-<!-- ---------- 风险分档配置 ---------- -->
-<div id="dmTab-riskcfg" style="display:none;">
-<div class="card" style="margin-bottom:14px;">
-<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-  <div>
-    <b style="font-size:13px;color:var(--navy);">综合风控叠加参数</b>
-    <div class="mtip" style="margin:5px 0 0;">5 项风控过滤维度中，达到触发档位的项数越多，综合风险系数越大。系数 = 基础系数 + 触发项数 × 每项增量；仅用于风险提示强度，不出仓位信号。</div>
-  </div>
-  <button class="btn sm" id="aggEdit">编辑参数</button>
-</div>
-<div id="aggView" style="margin-top:11px;"></div>
-</div>
-<div class="dl-bar">
-<button class="btn sm" id="rcReset">↺ 恢复默认</button>
-<span class="right">共 <b id="riskCfgCount">5</b> 项 · 默认按当前双轨校准范围 · 编辑后即时反映到 #micro 走势卡标尺 · 前端演示态（真实系统落配置中心）</span>
-</div>
-<div class="card">
-<div class="mtip" style="margin:2px 0 12px;">档位由<b>经验阈值 × 10 年分位</b>双轨校准，不一致取更保守档。默认值为 2026-12 当前定档：巴菲特「中」、融资杠杆率「极高」、成交杠杆率「极高」、股债性价比「低」。分档仅描述相对历史位置，<b>不得</b>作为收益承诺或因子有效性证据。</div>
-<table id="riskCfgTbl">
-<thead><tr><th>指标</th><th>风险方向</th><th>经验阈值</th><th>经验档</th><th>分位档</th><th>结论档</th><th>10年5档区间（低→高）</th><th>启用</th><th style="text-align:right;">操作</th></tr></thead>
-<tbody><!-- JS 注入 --></tbody>
-</table>
-</div>
-</div>
 </section>
 <!-- ===== Micro Admin（微观管理：数据项 / 定时任务 / 风控规则，独立于宏观） ===== -->
 <section class="section" id="microadmin">
-<div class="page-h"><b>微观管理 · 数据项 / 定时任务 / 风控规则</b>
+<div class="page-h"><b>微观管理 · 数据项 / 定时任务 / 预警规则</b>
 <span style="margin-left:auto;color:var(--muted);font-size:12px;">与宏观管理逻辑不同 · 独立数据表设计 · 数据取自本地实库</span></div>
 <div class="tabs" id="maTabs">
 <button class="active" data-mtab="items">数据项</button>
 <button data-mtab="jobs">定时任务</button>
-<button data-mtab="rules">风控规则</button>
+<button data-mtab="rules">预警规则</button>
 </div>
 
-<!-- ① 数据项：增量更新 + 单列数据项（五卡底层项），无「新增数据项」 -->
+<!-- ① 数据项：与宏观字段对齐（去末值/单位/状态），公布时间统一次日08点 -->
 <div id="maTab-items">
 <div class="stat-strip" style="margin-top:-4px;">
 <span class="it"><span>监测</span><b class="n" id="miTotal">9</b><span>项</span></span>
 <span class="vline"></span>
 <span class="it"><i class="dot ok"></i><span>正常</span><b class="n green" id="miOk">9</b><span>项</span></span>
 <span class="vline"></span>
-<span class="it"><i class="dot warn"></i><span>待补</span><b class="n amber" id="miGap">0</b><span>项</span></span>
+<span class="it"><i class="dot warn"></i><span>落后</span><b class="n amber" id="miGap">0</b><span>项</span></span>
 <span class="tip" id="miStamp">数据截至 2026-12-01 收盘</span>
 </div>
 <div class="dl-bar">
-<button class="btn sm grow" id="miUpdAll">⟳ 增量更新（T+1 05:00 取 T 日数据）</button>
+<button class="btn sm grow" id="miUpdAll">⟳ 增量更新（T+1 03:00 取 T 日数据）</button>
 <span class="grp" id="miUpdHint"></span>
 <span class="right">从「投研 → 微观数据」迁入 · 日频增量 · 幂等跳过 · 不写空值</span>
 </div>
 <div class="card">
-<div class="sec-bar" style="margin:0 0 8px;"><h3>微观数据项（五卡底层项单列）</h3><span class="sec-sub">复用宏观的 GDP_TTM / 10Y 国债不单列 · 每项含真实末值与期次</span></div>
+<div class="sec-bar" style="margin:0 0 8px;"><h3>微观数据项（五卡底层项单列）</h3><span class="sec-sub">字段与宏观管理一致 · 复用宏观的 GDP_TTM / 10Y 国债不单列</span></div>
 <div class="dl-bar" style="padding:0 0 8px;">
 <span class="grp">所属卡片 <select id="miCard" style="min-width:160px;"><option value="">全部</option><option>巴菲特指标</option><option>融资杠杆率</option><option>成交杠杆率</option><option>股债性价比</option><option>全市场拥挤度</option></select></span>
 <input id="miKw" placeholder="搜索数据项 / 编码…" style="min-width:180px;" type="text"/>
-<span class="right">共 <b id="miShown">9</b> 项 · 宏观项复用不重复采集</span>
+<span class="right">共 <b id="miShown">9</b> 项 · 不支持新增 / 编辑 / 删除，口径变更直接改代码</span>
 </div>
 <table id="miTbl">
-<thead><tr><th>数据项</th><th>编码</th><th>所属卡片</th><th>频率</th><th>数据来源</th><th>库内最新期次</th><th>真实末值</th><th>单位</th><th>状态</th></tr></thead>
+<thead><tr><th>数据项</th><th>编码</th><th>所属卡片</th><th>频率</th><th>公布时间</th><th>归属任务</th><th>库内最新期次</th><th>落后期数</th></tr></thead>
 <tbody><!-- JS 注入 --></tbody>
 </table>
-<div class="mtip" style="margin:10px 0 0;">「新增数据项」功能本期取消：微观数据项为五卡固定底层口径，新增须走需求条目流程改口径源，不在页面手填。</div>
+<div class="mtip" style="margin:10px 0 0;">公布时间统一为<b>次日 08:00</b>：低于该时间未更新则判定落后。数据项不支持页面新增 / 编辑 / 删除，口径变更直接改代码。</div>
 </div>
 </div>
 
-<!-- ② 定时任务：T+1 05:00 取 T 日 -->
+<!-- ② 定时任务：03:00 起错开 15 分钟，按接口拆分 -->
 <div id="maTab-jobs" style="display:none;">
 <div class="dl-bar">
-<button class="btn sm" id="miJobNew">＋ 新增定时任务</button>
-<span class="right">共 <b id="miJobShown">3</b> 个任务 · T+1 日凌晨 05:00 取 T 日数据 · 独立任务表（与宏观不同）</span>
+<span class="right">共 <b id="miJobShown">4</b> 个任务 · T+1 03:00 起错开 15 分钟取 T 日数据 · 按接口拆分，不支持新增</span>
 </div>
 <div class="card">
 <table id="miJobTbl">
-<thead><tr><th>任务</th><th>数据来源</th><th>覆盖数据项</th><th>执行时点</th><th>取数口径</th><th>最近执行</th><th>状态</th><th style="text-align:right;">操作</th></tr></thead>
+<thead><tr><th>任务</th><th>数据来源</th><th>接口 / 页面</th><th>执行时点</th><th>最近执行</th><th>执行日志（摘要）</th><th style="text-align:right;">操作</th></tr></thead>
 <tbody><!-- JS 注入 --></tbody>
 </table>
-<div class="mtip" style="margin:10px 0 0;">T+1 语义：交易日 T 收盘后次日 05:00 拉取 T 日行情 / 两融 / 成交额；非交易日跳过。来源与数据项「数据来源」一致。</div>
+<div class="mtip" style="margin:10px 0 0;">每个任务绑定单一接口 / 页面；T+1 语义：交易日 T 收盘后次日 03:00 起、错开 15 分钟依次拉取 T 日数据，非交易日跳过。</div>
 </div>
 </div>
 
-<!-- ③ 风控规则：指标权重 1-5 分 + 加权平均总分分档 -->
+<!-- ③ 预警规则：指标权重加权 + 原风险分档配置表（保留） -->
 <div id="maTab-rules" style="display:none;">
 <div class="stat-strip" style="margin-top:-4px;">
 <span class="it"><span>综合风控总分</span><b class="n" id="miScore" style="color:var(--navy);">—</b><span>/ 5</span></span>
@@ -1038,14 +1013,26 @@
 </div>
 <div class="dl-bar">
 <button class="btn sm" id="miRuleEdit">⚙ 配置指标权重</button>
-<span class="right">共 <b id="miRuleCnt">5</b> 个指标 · 权重 1（最低）~5（最高）· 档位分由现有五档分档配置映射</span>
+<span class="right">共 <b id="miRuleCnt">5</b> 个指标 · 权重 1（最低）~5（最高）· 档位分由下方分档配置映射</span>
 </div>
 <div class="card">
 <table id="miRuleTbl">
 <thead><tr><th>指标</th><th>当前档位</th><th>档位分（1-5）</th><th>权重（1-5）</th><th>加权贡献</th><th style="text-align:right;">操作</th></tr></thead>
 <tbody><!-- JS 注入 --></tbody>
 </table>
-<div class="mtip" style="margin:10px 0 0;">综合风控仅用于风险提示强度展示，不出仓位信号、不触发调仓（D-25）；档位由分档配置读取，权重在本表配置。与宏观预警规则完全不同源。</div>
+<div class="mtip" style="margin:10px 0 0;">综合风控仅用于风险提示强度展示，不出仓位信号、不触发调仓（D-25）；档位由下方分档配置读取，权重在本表配置。</div>
+</div>
+<div class="sec-bar" style="margin-top:16px;"><h3>风险分档配置（保留 · 由宏观管理迁入）</h3><span class="sec-sub">档位由经验阈值 × 10 年分位双轨校准，不一致取更保守档</span></div>
+<div class="dl-bar">
+<button class="btn sm" id="miRcReset">↺ 恢复默认</button>
+<span class="right">共 <b id="miRiskCfgCount">5</b> 项 · 默认 2026-12 定档 · 编辑后即时反映到 #micro 走势卡标尺</span>
+</div>
+<div class="card">
+<div class="mtip" style="margin:2px 0 12px;">默认定档：巴菲特「中」、融资杠杆率「极高」、成交杠杆率「极高」、股债性价比「低」、全市场拥挤度「高」。分档仅描述相对历史位置，<b>不得</b>作为收益承诺或因子有效性证据。</div>
+<table id="miRiskCfgTbl">
+<thead><tr><th>指标</th><th>风险方向</th><th>10年5档区间（低→高，5项逗号隔开）</th><th>启用</th><th style="text-align:right;">操作</th></tr></thead>
+<tbody><!-- JS 注入（复用 riskRender 数据） --></tbody>
+</table>
 </div>
 </div>
 </section>
@@ -1511,52 +1498,52 @@ document.querySelectorAll('table tbody').forEach(tb=>tableMo.observe(tb,{childLi
    api=数据来源(akshare/nbs/pboc...)；pub=公布时间；job=归属任务；rows/latest/upd 为实库值；
    gap 为演示值，按用户口径「当前时间减公布时间推算应落库期次」现场推算，非实库 gap_periods。 */
 const macro=[
-  {id:'CPI_CORE',nm:'核心CPI同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 9 日',job:'macro-aux',rows:6,latest:'2026-10',gap:1,upd:'2026-11-22 02:47',v0:0,unit:'',note:'active'},
-  {id:'CPI_FOOD',nm:'CPI食品烟酒同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 9 日',job:'macro-aux',rows:6,latest:'2026-10',gap:1,upd:'2026-11-22 02:47',v0:0,unit:'',note:'active'},
-  {id:'CRED_ENT_YOY',nm:'企(事)业单位贷款余额同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'pboc',pub:'次月 11–15 日',job:'macro-aux',rows:6,latest:'2026-10',gap:1,upd:'2026-11-22 02:47',v0:0,unit:'',note:'active'},
-  {id:'CRED_GOV_YOY',nm:'政府债券存量同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'pboc',pub:'次月 11–15 日',job:'macro-aux',rows:6,latest:'2026-10',gap:1,upd:'2026-11-22 02:47',v0:0,unit:'',note:'active'},
-  {id:'CRED_HH_YOY',nm:'住户贷款余额同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'pboc',pub:'次月 11–15 日',job:'macro-aux',rows:6,latest:'2026-10',gap:1,upd:'2026-11-22 02:47',v0:0,unit:'',note:'active'},
-  {id:'PMI_EXP',nm:'制造业PMI新出口订单指数',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 1 日',job:'macro-aux',rows:7,latest:'2026-11',gap:1,upd:'2026-12-02 19:25',v0:0,unit:'',note:'active'},
-  {id:'PMI_ORDER',nm:'制造业PMI新订单指数',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 1 日',job:'macro-aux',rows:7,latest:'2026-11',gap:1,upd:'2026-12-02 19:25',v0:0,unit:'',note:'active'},
-  {id:'PMI_PROD',nm:'制造业PMI生产指数',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 1 日',job:'macro-aux',rows:7,latest:'2026-11',gap:1,upd:'2026-12-02 19:25',v0:0,unit:'',note:'active'},
-  {id:'CPI',nm:'CPI当月值',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 9 日',job:'macro-indicators',rows:130,latest:'2026-10',gap:1,upd:'2026-11-13 02:38',v0:0,unit:'',note:'active'},
-  {id:'CREDIT',nm:'新增人民币贷款',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 11–15 日',job:'macro-indicators',rows:130,latest:'2026-10',gap:1,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
-  {id:'EXP_USD',nm:'当月出口额(美元)',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 7 日',job:'macro-indicators',rows:118,latest:'2026-10',gap:1,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
-  {id:'GDP',nm:'GDP同比',cat:'国内宏观',freq:'季频',layer:'宏观',api:'akshare',pub:'季后首月 15–17 日',job:'macro-indicators',rows:43,latest:'2026-Q3',gap:0,upd:'2026-11-13 02:38',v0:0,unit:'',note:'active'},
-  {id:'GDPCUM',nm:'GDP累计值(截至该季)',cat:'国内宏观',freq:'季频',layer:'宏观',api:'akshare',pub:'季后首月 15–17 日',job:'macro-indicators',rows:29,latest:'2026-Q3',gap:0,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
-  {id:'IMP_USD',nm:'当月进口额(美元)',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 7 日',job:'macro-indicators',rows:118,latest:'2026-10',gap:1,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
-  {id:'M0',nm:'M0',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 11–15 日',job:'macro-indicators',rows:118,latest:'2026-10',gap:1,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
-  {id:'M1',nm:'M1',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 11–15 日',job:'macro-indicators',rows:130,latest:'2026-10',gap:1,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
-  {id:'M2',nm:'M2',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 11–15 日',job:'macro-indicators',rows:130,latest:'2026-10',gap:1,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
-  {id:'PMI',nm:'官方制造业PMI',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 1 日',job:'macro-indicators',rows:131,latest:'2026-11',gap:1,upd:'2026-12-02 19:27',v0:0,unit:'',note:'active'},
-  {id:'PMI_NM',nm:'官方非制造业PMI',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 1 日',job:'macro-indicators',rows:119,latest:'2026-11',gap:1,upd:'2026-12-02 19:25',v0:0,unit:'',note:'active'},
-  {id:'PPI',nm:'PPI当月值',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 9 日',job:'macro-indicators',rows:130,latest:'2026-10',gap:1,upd:'2026-11-13 02:38',v0:0,unit:'',note:'active'},
-  {id:'TSF',nm:'社会融资规模增量',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare-shrzgm',pub:'次月 11–15 日',job:'macro-indicators',rows:142,latest:'2026-10',gap:1,upd:'2026-11-20 20:20',v0:0,unit:'',note:'active'},
-  {id:'TSF_STOCK',nm:'社会融资规模存量同比(派生)',cat:'国内宏观',freq:'月频',layer:'宏观',api:'derived-anchor',pub:'次月 11–15 日',job:'macro-indicators',rows:142,latest:'2026-10',gap:1,upd:'2026-11-20 20:20',v0:0,unit:'',note:'active'},
-  {id:'FAI_INFRA_YOY',nm:'基础设施投资同比(新闻稿口径)',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 15–19 日',job:'macro-valid',rows:47,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
-  {id:'FAI_MFG_YOY',nm:'制造业固定资产投资累计同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'macro-valid',rows:97,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
-  {id:'FAI_REALTY_YOY',nm:'房地产开发投资累计同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'macro-valid',rows:110,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
-  {id:'FAI_YOY',nm:'固定资产投资累计同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'macro-valid',rows:110,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
-  {id:'IND_PROFIT_MARGIN',nm:'工业企业营业收入利润率',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-派生',pub:'次月 27 日',job:'macro-valid',rows:86,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
-  {id:'IND_PROFIT_MFG_YOY',nm:'制造业利润总额累计同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 27 日',job:'macro-valid',rows:50,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
-  {id:'IND_PROFIT_STOCK',nm:'工业企业产成品存货同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 27 日',job:'macro-valid',rows:109,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
-  {id:'IND_PROFIT_YOY',nm:'工业企业利润总额累计同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 27 日',job:'macro-valid',rows:110,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
-  {id:'IND_VA_MFG_YOY',nm:'制造业增加值同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'macro-valid',rows:68,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
-  {id:'IND_VA_MINING_YOY',nm:'采矿业增加值同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'macro-valid',rows:68,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
-  {id:'IND_VA_UTIL_YOY',nm:'电力热力燃气及水增加值同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'macro-valid',rows:68,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
-  {id:'IND_VA_YOY',nm:'规上工业增加值同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'macro-valid',rows:100,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
-  {id:'PPI_LIFE_YOY',nm:'PPI生活资料同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 9–10 日',job:'macro-valid',rows:120,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
-  {id:'PPI_MINING_YOY',nm:'PPI采掘工业同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 9–10 日',job:'macro-valid',rows:59,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
-  {id:'PPI_PROC_YOY',nm:'PPI加工工业同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 9–10 日',job:'macro-valid',rows:59,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
-  {id:'PPI_PROD_YOY',nm:'PPI生产资料同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 9–10 日',job:'macro-valid',rows:120,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
-  {id:'PPI_RAWMAT_YOY',nm:'PPI原材料工业同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 9–10 日',job:'macro-valid',rows:59,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
-  {id:'RETAIL_APPL_YOY',nm:'限上家电类零售同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 15–19 日',job:'macro-valid',rows:45,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
-  {id:'RETAIL_CAR_YOY',nm:'限上汽车类零售同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 15–19 日',job:'macro-valid',rows:45,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
-  {id:'RETAIL_CATER_YOY',nm:'餐饮收入同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'macro-valid',rows:100,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
-  {id:'RETAIL_GOODS_YOY',nm:'商品零售同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'macro-valid',rows:100,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
-  {id:'RETAIL_YOY',nm:'社会消费品零售总额同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'macro-valid',rows:100,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
-  {id:'TRADE_EXP_YOY',nm:'出口同比(美元计价)',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-esData',pub:'次月 7 日',job:'macro-valid',rows:141,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
-  {id:'TRADE_IMP_YOY',nm:'进口同比(美元计价)',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-esData',pub:'次月 7 日',job:'macro-valid',rows:140,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
+  {id:'CPI_CORE',nm:'核心CPI同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 9 日',job:'J-CPI',rows:6,latest:'2026-10',gap:1,upd:'2026-11-22 02:47',v0:0,unit:'',note:'active'},
+  {id:'CPI_FOOD',nm:'CPI食品烟酒同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 9 日',job:'J-NBS-CPI',rows:6,latest:'2026-10',gap:1,upd:'2026-11-22 02:47',v0:0,unit:'',note:'active'},
+  {id:'CRED_ENT_YOY',nm:'企(事)业单位贷款余额同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'pboc',pub:'次月 11–15 日',job:'J-LOAN',rows:6,latest:'2026-10',gap:1,upd:'2026-11-22 02:47',v0:0,unit:'',note:'active'},
+  {id:'CRED_GOV_YOY',nm:'政府债券存量同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'pboc',pub:'次月 11–15 日',job:'J-PBOC',rows:6,latest:'2026-10',gap:1,upd:'2026-11-22 02:47',v0:0,unit:'',note:'active'},
+  {id:'CRED_HH_YOY',nm:'住户贷款余额同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'pboc',pub:'次月 11–15 日',job:'J-LOAN',rows:6,latest:'2026-10',gap:1,upd:'2026-11-22 02:47',v0:0,unit:'',note:'active'},
+  {id:'PMI_EXP',nm:'制造业PMI新出口订单指数',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 1 日',job:'J-TRADE',rows:7,latest:'2026-11',gap:1,upd:'2026-12-02 19:25',v0:0,unit:'',note:'active'},
+  {id:'PMI_ORDER',nm:'制造业PMI新订单指数',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 1 日',job:'J-PMI',rows:7,latest:'2026-11',gap:1,upd:'2026-12-02 19:25',v0:0,unit:'',note:'active'},
+  {id:'PMI_PROD',nm:'制造业PMI生产指数',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 1 日',job:'J-PMI',rows:7,latest:'2026-11',gap:1,upd:'2026-12-02 19:25',v0:0,unit:'',note:'active'},
+  {id:'CPI',nm:'CPI当月值',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 9 日',job:'J-CPI',rows:130,latest:'2026-10',gap:1,upd:'2026-11-13 02:38',v0:0,unit:'',note:'active'},
+  {id:'CREDIT',nm:'新增人民币贷款',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 11–15 日',job:'J-LOAN',rows:130,latest:'2026-10',gap:1,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
+  {id:'EXP_USD',nm:'当月出口额(美元)',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 7 日',job:'J-TRADE',rows:118,latest:'2026-10',gap:1,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
+  {id:'GDP',nm:'GDP同比',cat:'国内宏观',freq:'季频',layer:'宏观',api:'akshare',pub:'季后首月 15–17 日',job:'J-GDP',rows:43,latest:'2026-Q3',gap:0,upd:'2026-11-13 02:38',v0:0,unit:'',note:'active'},
+  {id:'GDPCUM',nm:'GDP累计值(截至该季)',cat:'国内宏观',freq:'季频',layer:'宏观',api:'akshare',pub:'季后首月 15–17 日',job:'J-GDP',rows:29,latest:'2026-Q3',gap:0,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
+  {id:'IMP_USD',nm:'当月进口额(美元)',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 7 日',job:'J-TRADE',rows:118,latest:'2026-10',gap:1,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
+  {id:'M0',nm:'M0',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 11–15 日',job:'J-M',rows:118,latest:'2026-10',gap:1,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
+  {id:'M1',nm:'M1',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 11–15 日',job:'J-M',rows:130,latest:'2026-10',gap:1,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
+  {id:'M2',nm:'M2',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 11–15 日',job:'J-M',rows:130,latest:'2026-10',gap:1,upd:'2026-11-20 14:21',v0:0,unit:'',note:'active'},
+  {id:'PMI',nm:'官方制造业PMI',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 1 日',job:'J-PMI',rows:131,latest:'2026-11',gap:1,upd:'2026-12-02 19:27',v0:0,unit:'',note:'active'},
+  {id:'PMI_NM',nm:'官方非制造业PMI',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 1 日',job:'J-PMI',rows:119,latest:'2026-11',gap:1,upd:'2026-12-02 19:25',v0:0,unit:'',note:'active'},
+  {id:'PPI',nm:'PPI当月值',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 9 日',job:'J-NBS-NEWS',rows:130,latest:'2026-10',gap:1,upd:'2026-11-13 02:38',v0:0,unit:'',note:'active'},
+  {id:'TSF',nm:'社会融资规模增量',cat:'国内宏观',freq:'月频',layer:'宏观',api:'akshare',pub:'次月 11–15 日',job:'J-NBS-NEWS',rows:142,latest:'2026-10',gap:1,upd:'2026-11-20 20:20',v0:0,unit:'',note:'active'},
+  {id:'TSF_STOCK',nm:'社会融资规模存量同比(派生)',cat:'国内宏观',freq:'月频',layer:'宏观',api:'derived-anchor',pub:'次月 11–15 日',job:'J-NBS-NEWS',rows:142,latest:'2026-10',gap:1,upd:'2026-11-20 20:20',v0:0,unit:'',note:'active'},
+  {id:'FAI_INFRA_YOY',nm:'基础设施投资同比(新闻稿口径)',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 15–19 日',job:'J-NBS-NEWS',rows:47,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
+  {id:'FAI_MFG_YOY',nm:'制造业固定资产投资累计同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'J-NBS-INV',rows:97,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
+  {id:'FAI_REALTY_YOY',nm:'房地产开发投资累计同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'J-NBS-INV',rows:110,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
+  {id:'FAI_YOY',nm:'固定资产投资累计同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'J-NBS-INV',rows:110,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
+  {id:'IND_PROFIT_MARGIN',nm:'工业企业营业收入利润率',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-派生',pub:'次月 27 日',job:'J-NBS-INV',rows:86,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
+  {id:'IND_PROFIT_MFG_YOY',nm:'制造业利润总额累计同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 27 日',job:'J-NBS-INV',rows:50,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
+  {id:'IND_PROFIT_STOCK',nm:'工业企业产成品存货同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 27 日',job:'J-NBS-INV',rows:109,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
+  {id:'IND_PROFIT_YOY',nm:'工业企业利润总额累计同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 27 日',job:'J-NBS-INV',rows:110,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
+  {id:'IND_VA_MFG_YOY',nm:'制造业增加值同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'J-NBS-NEWS',rows:68,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
+  {id:'IND_VA_MINING_YOY',nm:'采矿业增加值同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'J-NBS-NEWS',rows:68,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
+  {id:'IND_VA_UTIL_YOY',nm:'电力热力燃气及水增加值同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'J-NBS-NEWS',rows:68,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
+  {id:'IND_VA_YOY',nm:'规上工业增加值同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'J-NBS-NEWS',rows:100,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
+  {id:'PPI_LIFE_YOY',nm:'PPI生活资料同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 9–10 日',job:'J-NBS-NEWS',rows:120,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
+  {id:'PPI_MINING_YOY',nm:'PPI采掘工业同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 9–10 日',job:'J-NBS-NEWS',rows:59,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
+  {id:'PPI_PROC_YOY',nm:'PPI加工工业同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 9–10 日',job:'J-NBS-NEWS',rows:59,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
+  {id:'PPI_PROD_YOY',nm:'PPI生产资料同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 9–10 日',job:'J-NBS-NEWS',rows:120,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
+  {id:'PPI_RAWMAT_YOY',nm:'PPI原材料工业同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 9–10 日',job:'J-NBS-NEWS',rows:59,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
+  {id:'RETAIL_APPL_YOY',nm:'限上家电类零售同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 15–19 日',job:'J-NBS-NEWS',rows:45,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
+  {id:'RETAIL_CAR_YOY',nm:'限上汽车类零售同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-新闻稿',pub:'次月 15–19 日',job:'J-NBS-NEWS',rows:45,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
+  {id:'RETAIL_CATER_YOY',nm:'餐饮收入同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'J-NBS-NEWS',rows:100,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
+  {id:'RETAIL_GOODS_YOY',nm:'商品零售同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'J-NBS-NEWS',rows:100,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
+  {id:'RETAIL_YOY',nm:'社会消费品零售总额同比',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs',pub:'次月 15–19 日',job:'J-NBS-NEWS',rows:100,latest:'2026-10',gap:1,upd:'2026-11-30 01:38',v0:0,unit:'',note:'active'},
+  {id:'TRADE_EXP_YOY',nm:'出口同比(美元计价)',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-esData',pub:'次月 7 日',job:'J-TRADE',rows:141,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
+  {id:'TRADE_IMP_YOY',nm:'进口同比(美元计价)',cat:'国内宏观',freq:'月频',layer:'宏观',api:'nbs-esData',pub:'次月 7 日',job:'J-TRADE',rows:140,latest:'2026-10',gap:1,upd:'2026-12-02 20:10',v0:0,unit:'',note:'active'},
 ];
 /* 数据项被策略 / 回测引用的关系表
    真实系统应由策略配置中心维护；此处随数据项名维护，删除前据此判断是否被占用。
@@ -1611,7 +1598,7 @@ const busy=new Set();     // 下载中的数据项索引
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 function renderMacro(){
-  let okN=0,warnN=0,badN=0,gapN=0; mTb.innerHTML='';
+  let okN=0,warnN=0,badN=0,gapN=0; if(mTb)mTb.innerHTML='';
   macro.forEach((r,i)=>{
     const st=stOf(r); if(st==='ok')okN++;else if(st==='warn')warnN++;else badN++;
     gapN+=r.gap;
@@ -1620,7 +1607,7 @@ function renderMacro(){
     const stCell=isBusy
       ? '<span class="tag" style="background:#dfeeff;color:#0d4c8b"><i class="spin"></i>下载中</span>'
       : `<span class="${tc}">${txt}</span>`;
-    mTb.insertAdjacentHTML('beforeend',
+    if(mTb)mTb.insertAdjacentHTML('beforeend',
      `<tr class="${isBusy?'busy':''}">
         <td><b>${r.nm}</b><div style="color:var(--muted2);font-size:11.5px;margin-top:1px;">${r.note||r.cat}</div></td>
         <td>${r.freq}</td>
@@ -1655,12 +1642,24 @@ function renderMacro(){
         retry 重试次数 / trig 触发方式 / cost 耗时 / res 结果摘要 / msg 明细 */
 /* 真实任务：task.job_def（本地 PG 实库）。同一接口/页面可获取的归为一个任务；
    src=数据来源（由覆盖数据项的 api 聚合），items 由 macro[].job 反查；cron/when 取实库 cron_expr。 */
+/* 定时任务：每个任务绑定单一接口 / 页面（GDP 与 CPI 同来源 akshare 但两个接口，分两任务）。
+   覆盖数据项由 macro[].job 反查；run=最近执行（成功/失败+原因），log=执行日志摘要。 */
+/* iface：有真实接口的展示接口名（如 macro_china_urban_unemployment），页面抓取展示 URL；
+   NBS（统计局）与星耀数智（AmazingData）是两个独立数据源，不合并标注。 */
 const jobs=[
-  {id:'macro-indicators',nm:'宏观月频指标批量采集',src:'akshare / pboc',cron:'0 3 11-16 * *',when:'每月 11–16 日 03:00',cond:'新期次未落库则当日重试',conc:'串行 · 单实例',last:'11-20 14:21',cost:'31s',res:'✓ 14 项已落库'},
-  {id:'macro-aux',nm:'宏观辅助指标采集',src:'nbs / pboc',cron:'30 2 * * *',when:'每日 02:30',cond:'新期次未落库则当日重试',conc:'串行 · 单实例',last:'12-02 19:25',cost:'22s',res:'✓ 8 项已落库'},
-  {id:'macro-valid',nm:'宏观验证层六项数据采集',src:'nbs / nbs-esData / nbs-新闻稿',cron:'40 3 11-16 * *',when:'每月 11–16 日 03:40',cond:'新期次未落库则当日重试',conc:'串行 · 单实例',last:'12-02 20:10',cost:'48s',res:'✓ 24 项已落库'},
-  {id:'macro-daily',nm:'宏观日频采集与辅助',src:'akshare',cron:'0 2 * * *',when:'每日 02:00',cond:'跳过非交易日',conc:'串行 · 单实例',last:'—',cost:'—',res:'—'},
-  {id:'macro-monthly',nm:'宏观月度信号生成',src:'派生（不取外部源）',cron:'0 4 10-20 * *',when:'每月 10–20 日 04:00',cond:'发布窗口 10–20 日',conc:'串行 · 单实例',last:'—',cost:'—',res:'—'}
+  {id:'J-CPI',   nm:'CPI 当月值采集',        src:'akshare',       iface:'macro_china_cpi',        cron:'0 9 9-15 * *', when:'每月 9–15 日 09:00', cond:'新期次未落库则重试', last:'12-09 09:04', run:'成功', runLv:'ok', cost:'18s', log:'12-09 ✓ 新增 2026-11 期'},
+  {id:'J-GDP',   nm:'GDP 同比 / 累计值采集',  src:'akshare',       iface:'macro_china_gdp',        cron:'10 9 15-20 * *',when:'每月 15–20 日 09:10',cond:'新期次未落库则重试', last:'10-20 09:12', run:'成功', runLv:'ok', cost:'9s',  log:'10-20 ✓ 新增 2026Q3 两期'},
+  {id:'J-M',     nm:'M0/M1/M2 货币供应采集',  src:'akshare',       iface:'macro_china_money_supply',cron:'20 9 10-15 * *',when:'每月 10–15 日 09:20',cond:'新期次未落库则重试', last:'11-12 09:23', run:'成功', runLv:'ok', cost:'12s', log:'11-12 ✓ 新增 2026-10 期'},
+  {id:'J-TRADE', nm:'进出口额（美元计价）采集',src:'akshare',       iface:'macro_china_exports_yoy',cron:'30 9 7-12 * *', when:'每月 7–12 日 09:30', cond:'新期次未落库则重试', last:'11-07 09:32', run:'成功', runLv:'ok', cost:'14s', log:'11-07 ✓ 新增 2026-10 期'},
+  {id:'J-LOAN',  nm:'新增人民币贷款采集',     src:'akshare',       iface:'macro_china_new_financial_credit',cron:'40 9 10-15 * *',when:'每月 10–15 日 09:40',cond:'新期次未落库则重试', last:'11-12 09:44', run:'成功', runLv:'ok', cost:'11s', log:'11-12 ✓ 新增 2026-10 期'},
+  {id:'J-SHRZGM',nm:'社融增量采集',          src:'akshare',       iface:'macro_china_bank_financing',cron:'50 9 10-15 * *',when:'每月 10–15 日 09:50',cond:'新期次未落库则重试', last:'11-20 10:14', run:'失败', runLv:'warn',cost:'31s', log:'11-20 ✗ 字段 afre 缺失（源站改版）'},
+  {id:'J-PMI',   nm:'官方 PMI（制造/非制造）采集',src:'nbs',       iface:'macro_china_pmi_yearly / data.stats.gov.cn',cron:'0 9 1 * *',when:'每月 1 日 09:00',cond:'新期次未落库则重试', last:'12-01 09:03', run:'成功', runLv:'ok', cost:'21s', log:'12-01 ✓ 新增 2026-11 期'},
+  {id:'J-NBS-CPI',nm:'NBS CPI 分项采集',      src:'nbs',           iface:'data.stats.gov.cn/easyquery.htm?cn=A01',cron:'15 9 9-15 * *',when:'每月 9–15 日 09:15',cond:'新期次未落库则重试', last:'11-09 09:19', run:'成功', runLv:'ok', cost:'16s', log:'11-09 ✓ 新增 2026-10 期'},
+  {id:'J-NBS-INV',nm:'投资 / 工业 / 利润采集',src:'nbs',           iface:'data.stats.gov.cn/easyquery.htm?cn=A01',cron:'30 9 15-20 * *',when:'每月 15–20 日 09:30',cond:'新期次未落库则重试', last:'11-20 09:35', run:'成功', runLv:'ok', cost:'48s', log:'11-20 ✓ 新增 2026-10 期'},
+  {id:'J-NBS-ES',nm:'进出口同比（NBS 口径）采集',src:'nbs',       iface:'data.stats.gov.cn/publicrelease/web/external/stream/esData',cron:'45 9 15-20 * *',when:'每月 15–20 日 09:45',cond:'新期次未落库则重试', last:'11-20 09:49', run:'成功', runLv:'ok', cost:'27s', log:'11-20 ✓ 新增 2026-10 期'},
+  {id:'J-NBS-NEWS',nm:'PPI / 零售新闻稿口径采集',src:'nbs',        iface:'stats.gov.cn/sj/zxfb/',cron:'0 10 15-20 * *',when:'每月 15–20 日 10:00',cond:'新期次未落库则重试', last:'11-20 10:04', run:'成功', runLv:'ok', cost:'33s', log:'11-20 ✓ 新增 2026-10 期'},
+  {id:'J-PBOC',  nm:'信贷余额存量同比采集',    src:'pboc',          iface:'pbc.gov.cn/diaochatongjisi/',cron:'15 10 11-15 * *',when:'每月 11–15 日 10:15',cond:'新期次未落库则重试', last:'11-12 10:18', run:'成功', runLv:'ok', cost:'19s', log:'11-12 ✓ 新增 2026-10 期'},
+  {id:'J-BOND',  nm:'10Y 国债收益率采集',      src:'chinabond',     iface:'yield.chinabond.com.cn/',cron:'0 2 * * *',when:'每日 02:00',cond:'跳过非交易日', last:'12-03 02:04', run:'成功', runLv:'ok', cost:'8s', log:'12-03 ✓ 新增 2026-12-02 期'}
 ];
 
 /* 运行日志：按时间倒序排列，覆盖全部 7 个定时任务的实际执行记录 */
@@ -1899,37 +1898,29 @@ function dmRender(){
   macro.forEach((r,i)=>{
     if(dmFilter.cat&&r.cat!==dmFilter.cat)return;
     if(dmFilter.freq&&r.freq!==dmFilter.freq)return;
-    if(dmFilter.layer&&r.layer!==dmFilter.layer)return;
     const kw=dmFilter.kw.toLowerCase();
-    if(kw&&!(r.nm.toLowerCase().includes(kw)||(r.slug||'').toLowerCase().includes(kw)))return;
+    if(kw&&!(r.nm.toLowerCase().includes(kw)||(r.id||'').toLowerCase().includes(kw)))return;
     shown++;
+    const gap=r.gap>0?`<span style="color:var(--amber);font-weight:600;">${r.gap} 期</span>`:'<span style="color:var(--muted2)">0</span>';
     dmTb.insertAdjacentHTML('beforeend',
      `<tr>
         <td><b>${r.nm}</b></td>
-        <td class="mono" style="color:var(--muted)">${r.slug||'—'}</td>
+        <td class="mono" style="color:var(--muted)">${r.id||'—'}</td>
         <td>${r.freq}</td>
-        <td><span class="pill lyr ${LYRC[r.layer]||'macro'}">${r.layer||'宏观'}</span></td>
-        <td class="mono" style="font-size:11.5px;">${r.api}</td>
         <td style="font-size:12px;">${r.pub}</td>
         <td style="font-size:12px;">${jobText(r)}</td>
-        <td class="mono">${r.rows>0?r.rows.toLocaleString():'0'}<div style="color:var(--muted2);font-size:11px;margin-top:1px;">最新 ${r.latest}</div></td>
-        <td style="text-align:right;white-space:nowrap;">
-          <button class="btn ghost sm" data-edit="${i}" style="padding:4px 9px;">编辑</button>
-          <button class="btn ghost sm" data-del="${i}" style="padding:4px 9px;color:var(--red);">删除</button>
-        </td>
+        <td class="mono">${r.latest}</td>
+        <td style="font-size:12px;">${gap}</td>
       </tr>`);
   });
   if(shown===0){
     dmTb.insertAdjacentHTML('beforeend',
-      `<tr><td colspan="9" style="text-align:center;color:var(--muted2);padding:30px 0;font-size:12.5px;">
-         当前筛选下没有数据项${dmFilter.layer==='中观'?'（中观层尚未接入数据）':''}
-       </td></tr>`);
+      `<tr><td colspan="7" style="text-align:center;color:var(--muted2);padding:30px 0;font-size:12.5px;">当前筛选下没有数据项</td></tr>`);
   }
-  document.getElementById('dmItems')&&(document.getElementById('dmItems').textContent=macro.length);
   document.getElementById('dmShown').textContent=shown;
 }
 
-/* 定时任务表：机构 + 发布时点聚合 */
+/* 定时任务表：单一接口 / 页面 + 最近执行成功失败 + 日志摘要 */
 function jbRender(){
   if(!jbTb)return;
   const org=document.getElementById('jbOrg').value;
@@ -1939,20 +1930,18 @@ function jbRender(){
     if(org&&j.src!==org)return;
     shown++;
     const items=macro.filter(r=>r.job===j.id).map(r=>r.nm);
-    const bad=/⚠/.test(j.res);
+    const fail=j.runLv==='warn';
     jbTb.insertAdjacentHTML('beforeend',
      `<tr>
         <td><b style="white-space:nowrap;">${j.nm}</b><div style="color:var(--muted2);font-size:11px;margin-top:1px;">${j.id}</div></td>
         <td><span class="pill" style="white-space:nowrap;">${j.src}</span></td>
-        <td style="font-size:12px;line-height:1.6;">${items.length?items.join('，'):'<span style="color:var(--muted2)">未挂载数据项</span>'}</td>
-        <td class="mono">${j.cron}<div style="color:var(--muted2);font-size:11px;margin-top:1px;">${j.when} · ${j.cond}</div></td>
-        <td class="mono">${nextRun(j.cron)}<div style="color:var(--muted2);font-size:11.5px;margin-top:1px;">${j.cond}</div></td>
-        <td><span class="${bad?'tag warn':'tag ok'}" style="font-size:11.5px;">${j.res}</span><div style="color:var(--muted2);font-size:11px;margin-top:2px;">${j.last}</div></td>
-        <td style="text-align:right;white-space:nowrap;">
-          <button class="btn ghost sm" data-jedit="${j.id}" style="padding:4px 9px;">编辑</button>
-          <button class="btn ghost sm" data-jdel="${j.id}" style="padding:4px 9px;color:var(--red);">删除</button>
-          <button class="btn ghost sm" data-jrun="${j.id}" style="padding:4px 9px;">立即执行</button>
-        </td>
+        <td style="font-size:12px;color:var(--muted);">${j.iface}</td>
+        <td class="mono">${j.cron}<div style="color:var(--muted2);font-size:11px;margin-top:1px;">${j.when}</div></td>
+        <td class="mono">${nextRun(j.cron)}</td>
+        <td><span class="${fail?'tag warn':'tag ok'}" style="font-size:11.5px;">${fail?'✗ 失败':'✓ 成功'}</span><div style="color:var(--muted2);font-size:11px;margin-top:2px;">${j.last} · ${j.cost}</div></td>
+        <td style="font-size:11.5px;line-height:1.5;color:${fail?'var(--red)':'var(--muted)'};">
+          <button class="log-link" data-jlog="${j.id}" title="查看最近 10 次执行记录">${j.log} <span style="color:var(--blue);white-space:nowrap;">· 查看10次 ›</span></button></td>
+        <td style="text-align:right;white-space:nowrap;"><button class="btn ghost sm" data-jrun="${j.id}" style="padding:4px 9px;">▶ 立即执行</button></td>
       </tr>`);
   });
   document.getElementById('jbShown').textContent=shown;
@@ -1971,6 +1960,32 @@ function openModal(title,bodyHTML,onOk,okBtnText,opts){
   const first=m.querySelector('input,select'); if(first)first.focus();
 }
 function closeModal(){document.getElementById('modal').classList.remove('on');}
+/* 执行日志：点击摘要查看最近 10 次记录。按 cron 频率倒推执行时点；
+   仅在「最近执行」为失败时把最近一条置为失败（原因与摘要一致），其余为成功；
+   每条只显示当次结果与原因，不做次数汇总。 */
+function showJobLog(j,isMicro){
+  const esc=isMicro?miEsc:aEsc;
+  const daily=/\*\s+\*\s+\*\s*$/.test(j.cron)||j.cron.split(/\s+/)[2]==='*';
+  const p=(j.last||'').split(' '), md=(p[0]||'12-01').split('-'), hm=(p[1]||'03:00').split(':');
+  const base=new Date(2026,parseInt(md[0],10)-1,parseInt(md[1],10),parseInt(hm[0],10)||9,parseInt(hm[1],10)||0);
+  const fail=j.runLv==='warn';
+  const failReason=(j.log||'').replace(/^\d{2}-\d{2}\s*✗\s*/,'');
+  let rows='';
+  for(let i=0;i<10;i++){
+    const d=new Date(base.getTime());
+    if(daily)d.setDate(d.getDate()-i); else d.setMonth(d.getMonth()-i);
+    const ts=`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    const isFail=fail&&i===0;
+    const period=daily?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    const detail=isFail?esc(failReason):`✓ 新增 ${esc(period)} 期 · 耗时 ${esc(j.cost||'—')}`;
+    rows+=`<tr><td class="mono" style="white-space:nowrap;">${i===0?'<b>'+ts+'</b>':ts}</td>`
+      +`<td>${i===0?(isFail?'<span class="tag warn" style="font-size:11px;">✗ 失败</span>':'<span class="tag ok" style="font-size:11px;">✓ 成功</span>'):'<span class="tag ok" style="font-size:11px;">✓ 成功</span>'}</td>`
+      +`<td style="color:${isFail?'var(--red)':'var(--muted)'};font-size:11.5px;">${detail}</td></tr>`;
+  }
+  const body=`<div class="mtip" style="margin:0 0 10px;">任务 <b>${esc(j.nm)}</b>（${esc(j.id)}）· ${esc(j.iface)} · 执行时点 ${esc(j.when||'')}<br>最近 10 次执行记录（按任务周期倒推；仅展示当次结果与原因）。</div>`
+    +`<table class="log-tb"><thead><tr><th style="width:118px;">执行时间</th><th style="width:70px;">结果</th><th>摘要（当次）</th></tr></thead><tbody>${rows}</tbody></table>`;
+  openModal(`执行日志 · ${j.id}（最近 10 次）`,body,()=>{},'关闭',{hideCancel:true});
+}
 document.addEventListener('click',e=>{
   const t=e.target;
   const okBtn=t.closest&&t.closest('#modalOk');
@@ -1987,7 +2002,7 @@ function itemForm(i){
     field('类别',`<select id="f_cat">${['国内宏观','海外宏观'].map(c=>`<option${c===r.cat?' selected':''}>${c}</option>`).join('')}</select>`)+
     field('频率',`<select id="f_freq">${['日频','周频','月频','季频'].map(f=>`<option${f===r.freq?' selected':''}>${f}</option>`).join('')}</select>`)+
     field('因子层级 <i>*</i>',`<select id="f_layer">${['宏观','中观','微观'].map(l=>`<option${l===r.layer?' selected':''}>${l}</option>`).join('')}</select>`)+
-    field('数据来源',`<select id="f_api">${[...new Set([r.api,'akshare','nbs','pboc','nbs-esData','nbs-新闻稿','nbs-派生','derived-anchor','akshare-shrzgm'].filter(Boolean))].map(a=>`<option${a===r.api?' selected':''}>${a}</option>`).join('')}</select>`)+
+    field('数据来源',`<select id="f_api">${[...new Set([r.api,'akshare','nbs','pboc','chinabond','derived-anchor'].filter(Boolean))].map(a=>`<option${a===r.api?' selected':''}>${a}</option>`).join('')}</select>`)+
     field('公布时间',`<input type="text" id="f_pub" value="${r.pub==='—'?'':r.pub}" placeholder="如：次月 9–15 日 09:30">`)+
     field('归属定时任务',`<select id="f_job"><option value="">不归属（暂不采集）</option>${opts}</select>`)+
     `<div class="mtip">保存后该数据项立即进入所选定时任务的采集范围。因子层级表示该项服务于哪一层策略，与频率无关：日频通常归微观，月 / 季频通常归宏观。</div>`;
@@ -2096,10 +2111,11 @@ function saveJob(id){
 }
 jbTb.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b)return;
+  if(b.dataset.jlog){showJobLog(jobOf(b.dataset.jlog),false);return;}
   if(b.dataset.jedit){const id=b.dataset.jedit;openModal(`编辑定时任务 · ${jobOf(id).nm}`,jobForm(id),()=>saveJob(id));return;}
   if(b.dataset.jrun){
     const j=jobOf(b.dataset.jrun);
-    toast(`已提交「${j.nm}」手动执行（批次 MANUAL-${Date.now().toString().slice(-4)}），执行结果可在运维监控页查看。`);
+    toast(`已提交「${j.nm}」单项增量更新（批次 MANUAL-${Date.now().toString().slice(-4)}），执行结果可在运维监控页查看。`);
     return;
   }
   if(b.dataset.jdel){
@@ -2119,11 +2135,11 @@ jbTb.addEventListener('click',e=>{
 document.getElementById('jbNew')&&(document.getElementById('jbNew').onclick=()=>openModal('新增定时任务',jobForm(null),()=>saveJob(null)));
 
 /* ---------- 筛选 / tab / 导出 ---------- */
-['dmCat','dmFreq','dmLayer'].forEach(id=>document.getElementById(id).onchange=()=>{
+['dmCat','dmFreq'].forEach(id=>{var el=document.getElementById(id);if(el)el.onchange=()=>{
   dmFilter={cat:document.getElementById('dmCat').value,freq:document.getElementById('dmFreq').value,
-            layer:document.getElementById('dmLayer').value,kw:document.getElementById('dmKw').value.trim()};
+            layer:'',kw:document.getElementById('dmKw').value.trim()};
   dmRender();
-});
+};});
 document.getElementById('dmKw').oninput=e=>{dmFilter.kw=e.target.value.trim();dmRender();};
 document.getElementById('jbOrg').onchange=jbRender;
 document.querySelectorAll('#dmTabs button').forEach(btn=>{
@@ -2132,31 +2148,33 @@ document.querySelectorAll('#dmTabs button').forEach(btn=>{
     document.getElementById('dmTab-items').style.display=btn.dataset.dtab==='items'?'':'none';
     document.getElementById('dmTab-jobs').style.display=btn.dataset.dtab==='jobs'?'':'none';
     document.getElementById('dmTab-alerts').style.display=btn.dataset.dtab==='alerts'?'':'none';
-    document.getElementById('dmTab-riskcfg').style.display=btn.dataset.dtab==='riskcfg'?'':'none';
     if(btn.dataset.dtab==='jobs')jbRender();
-    else if(btn.dataset.dtab==='riskcfg')riskRender();
     else dmRender();
   };
 });
 /* ============ 微观管理（独立于宏观：数据项 / 定时任务 / 风控规则） ============ */
 /* 真实数据：五卡底层数据项。末值取本地实库真实序列（MT_SERIES，243 交易日，截至 2026-12-01）；
    复用宏观的 GDP_TTM / BOND10Y_YIELD 在 market.macro_indicator 有真实序列，不重复采集、不单列。 */
+/* 微观数据项：与宏观字段对齐（去末值/单位/状态）。
+   公布时间统一次日 08:00；低于该时间未更新则落后。末值仍取自实库真实序列，仅不在本表展示。 */
 const miItems=[
- {id:'ALL_MKTCAP',  nm:'全 A 市值（沪+深+京）', card:'巴菲特指标',   freq:'日频', src:'akshare',    period:'2026-12-01', val:'1,014,894', unit:'亿元', st:'正常'},
- {id:'GDP_TTM',     nm:'名义 GDP 滚动12月(TTM)', card:'巴菲特指标',   freq:'日频', src:'复用宏观',   period:'2026-12-02', val:'1,458,983', unit:'亿元', st:'复用'},
- {id:'FIN_BAL',     nm:'沪深两市融资余额',       card:'融资杠杆率',   freq:'日频', src:'akshare',    period:'2026-12-01', val:'21,796',   unit:'亿元', st:'正常'},
- {id:'FLOAT_CAP',   nm:'沪深两市流通市值',       card:'融资杠杆率',   freq:'日频', src:'akshare',    period:'2026-12-01', val:'888,483',  unit:'亿元', st:'正常'},
- {id:'FIN_BUY',     nm:'沪深两市融资买入额',     card:'成交杠杆率',   freq:'日频', src:'akshare',    period:'2026-12-01', val:'1,969',    unit:'亿元', st:'正常'},
- {id:'AMOUNT',      nm:'沪深两市成交金额',       card:'成交杠杆率',   freq:'日频', src:'akshare',    period:'2026-12-01', val:'19,022',   unit:'亿元', st:'正常'},
- {id:'EARN_YIELD',  nm:'盈利收益率（沪市PE倒数）',card:'股债性价比',  freq:'日频', src:'派生(PE)',    period:'2026-12-01', val:'6.21',     unit:'%',    st:'正常'},
- {id:'BOND10Y_YIELD',nm:'10Y 中债国债收益率',    card:'股债性价比',   freq:'日频', src:'复用宏观',   period:'2026-12-02', val:'1.56',     unit:'%',    st:'复用'},
- {id:'INDUSTRY_AMT',nm:'申万一级行业成交额(Top5+全市场)',card:'全市场拥挤度',freq:'日频', src:'akshare', period:'2026-12-01', val:'9,299 / 18,725',unit:'亿元', st:'正常'}
+ {id:'ALL_MKTCAP',  nm:'全 A 市值（沪+深+京）', card:'巴菲特指标',   freq:'日频', src:'akshare',  pub:'次日 08:00', job:'J-MI-CAP',   period:'2026-12-01', gap:0},
+ {id:'GDP_TTM',     nm:'名义 GDP 滚动12月(TTM)', card:'巴菲特指标',   freq:'日频', src:'复用宏观', pub:'次日 08:00', job:'复用宏观',   period:'2026-12-02', gap:0},
+ {id:'FIN_BAL',     nm:'沪深两市融资余额',       card:'融资杠杆率',   freq:'日频', src:'akshare',  pub:'次日 08:00', job:'J-MI-MARGIN',period:'2026-12-01', gap:0},
+ {id:'FLOAT_CAP',   nm:'沪深两市流通市值',       card:'融资杠杆率',   freq:'日频', src:'akshare',  pub:'次日 08:00', job:'J-MI-CAP',   period:'2026-12-01', gap:0},
+ {id:'FIN_BUY',     nm:'沪深两市融资买入额',     card:'成交杠杆率',   freq:'日频', src:'akshare',  pub:'次日 08:00', job:'J-MI-MARGIN',period:'2026-12-01', gap:0},
+ {id:'AMOUNT',      nm:'沪深两市成交金额',       card:'成交杠杆率',   freq:'日频', src:'akshare',  pub:'次日 08:00', job:'J-MI-TURNOVER',period:'2026-12-01',gap:0},
+ {id:'EARN_YIELD',  nm:'盈利收益率（沪市PE倒数）',card:'股债性价比',  freq:'日频', src:'派生(PE)', pub:'次日 08:00', job:'J-MI-CAP',   period:'2026-12-01', gap:0},
+ {id:'BOND10Y_YIELD',nm:'10Y 中债国债收益率',    card:'股债性价比',   freq:'日频', src:'复用宏观', pub:'次日 08:00', job:'复用宏观',   period:'2026-12-02', gap:0},
+ {id:'INDUSTRY_AMT',nm:'申万一级行业成交额(Top5+全市场)',card:'全市场拥挤度',freq:'日频', src:'akshare', pub:'次日 08:00', job:'J-MI-TURNOVER',period:'2026-12-01',gap:0}
 ];
-/* 真实任务：T+1 凌晨 05:00 取 T 日数据；同一接口/页面归一个任务 */
+/* 定时任务：T+1 03:00 起错开 15 分钟；按接口拆分（每任务单一接口），不支持新增。
+   run=最近执行成功/失败，log=执行日志摘要。 */
 const miJobs=[
- {id:'mi-daily-market',nm:'微观日频行情与成交采集',src:'akshare',cron:'0 5 * * *',when:'T+1 05:00（取 T 日）',items:'沪深两市融资余额，沪深两市流通市值，沪深两市融资买入额，沪深两市成交金额，申万一级行业成交额(Top5+全市场)',last:'12-02 05:00',res:'✓ 5 项已落库'},
- {id:'mi-daily-valuation',nm:'微观估值派生采集',src:'akshare / 派生',cron:'15 5 * * *',when:'T+1 05:15（取 T 日）',items:'盈利收益率（沪市PE倒数）',last:'12-02 05:15',res:'✓ 1 项已落库'},
- {id:'mi-daily-cap',nm:'微观市值采集',src:'akshare',cron:'30 5 * * *',when:'T+1 05:30（取 T 日）',items:'全 A 市值（沪+深+京）',last:'12-02 05:30',res:'✓ 1 项已落库'}
+ {id:'J-MI-MARKET', nm:'微观行情日频采集',     src:'akshare', iface:'stock_zh_a_hist',   cron:'0 3 * * *',  when:'T+1 03:00（取 T 日）', last:'12-03 03:02', run:'成功', runLv:'ok',   cost:'22s', log:'12-03 ✓ 新增 T 日行情'},
+ {id:'J-MI-MARGIN', nm:'两融数据采集',         src:'akshare', iface:'stock_margin_detail_sse',cron:'15 3 * * *',when:'T+1 03:15（取 T 日）', last:'12-03 03:18', run:'成功', runLv:'ok',   cost:'19s', log:'12-03 ✓ 新增融资余额 / 买入额'},
+ {id:'J-MI-TURNOVER',nm:'成交额采集',          src:'akshare', iface:'stock_zh_a_hist',cron:'30 3 * * *', when:'T+1 03:30（取 T 日）', last:'12-03 03:33', run:'成功', runLv:'ok',   cost:'26s', log:'12-03 ✓ 新增行业 / 全市场成交额'},
+ {id:'J-MI-CAP',    nm:'市值与估值派生采集',   src:'akshare', iface:'stock_a_indicator_lg',cron:'45 3 * * *',when:'T+1 03:45（取 T 日）', last:'12-03 03:48', run:'失败', runLv:'warn', cost:'31s', log:'12-03 ✗ 流通市值字段缺失（源站改版）'}
 ];
 /* 风控规则：5 维度档位分（1-5）+ 权重（1-5），总分加权平均。
    当前档位取 RISK_CFG 结论档（巴菲特中/融资杠杆极高/成交杠杆极高/股债性价比低/拥挤度高）。 */
@@ -2173,24 +2191,81 @@ const miEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 function miItemsRender(){
   const card=document.getElementById('miCard').value, kw=document.getElementById('miKw').value.trim().toLowerCase();
   const rows=miItems.filter(r=>(!card||r.card===card)&&(!kw||(r.nm+r.id).toLowerCase().includes(kw)));
-  document.querySelector('#miTbl tbody').innerHTML=rows.map(r=>
-    '<tr><td><b>'+miEsc(r.nm)+'</b></td><td class="mono">'+miEsc(r.id)+'</td><td>'+miEsc(r.card)+'</td>'
-    +'<td>'+miEsc(r.freq)+'</td><td><span class="pill">'+miEsc(r.src)+'</span></td><td class="mono">'+miEsc(r.period)+'</td>'
-    +'<td class="mono" style="color:var(--navy);">'+miEsc(r.val)+'</td><td class="mono">'+miEsc(r.unit)+'</td>'
-    +'<td><span class="lv '+(r.st==='正常'?'on':'')+'">'+miEsc(r.st)+'</span></td></tr>').join('');
+  document.querySelector('#miTbl tbody').innerHTML=rows.map(r=>{
+    const gap=r.gap>0?`<span style="color:var(--amber);font-weight:600;">${r.gap} 期</span>`:'<span style="color:var(--muted2)">0</span>';
+    return '<tr><td><b>'+miEsc(r.nm)+'</b></td><td class="mono">'+miEsc(r.id)+'</td><td>'+miEsc(r.card)+'</td>'
+      +'<td>'+miEsc(r.freq)+'</td><td style="font-size:12px;">'+miEsc(r.pub)+'</td>'
+      +'<td style="font-size:12px;">'+miEsc(r.job)+'</td><td class="mono">'+miEsc(r.period)+'</td>'
+      +'<td style="font-size:12px;">'+gap+'</td></tr>';
+  }).join('');
   document.getElementById('miShown').textContent=rows.length;
   document.getElementById('miTotal').textContent=miItems.length;
-  document.getElementById('miOk').textContent=miItems.filter(r=>r.st==='正常').length;
+  document.getElementById('miOk').textContent=miItems.filter(r=>r.gap===0).length;
+  document.getElementById('miGap').textContent=miItems.filter(r=>r.gap>0).length;
 }
 function miJobsRender(){
-  document.querySelector('#miJobTbl tbody').innerHTML=miJobs.map(j=>
-    '<tr><td><b>'+miEsc(j.nm)+'</b><div style="color:var(--muted2);font-size:11px;">'+miEsc(j.id)+'</div></td>'
-    +'<td><span class="pill">'+miEsc(j.src)+'</span></td><td style="font-size:12px;">'+miEsc(j.items)+'</td>'
-    +'<td class="mono">'+miEsc(j.when)+'</td><td class="mono">'+miEsc(j.cron)+'</td>'
-    +'<td class="mono">'+miEsc(j.last)+'</td><td>'+miEsc(j.res)+'</td>'
-    +'<td style="text-align:right;white-space:nowrap;"><button class="btn ghost sm" disabled style="padding:4px 9px;color:var(--muted2);">编辑</button></td></tr>').join('');
+  document.querySelector('#miJobTbl tbody').innerHTML=miJobs.map(j=>{
+    const fail=j.runLv==='warn';
+    return '<tr><td><b>'+miEsc(j.nm)+'</b><div style="color:var(--muted2);font-size:11px;">'+miEsc(j.id)+'</div></td>'
+      +'<td><span class="pill">'+miEsc(j.src)+'</span></td><td style="font-size:12px;color:var(--muted);">'+miEsc(j.iface)+'</td>'
+      +'<td class="mono">'+miEsc(j.cron)+'<div style="font-size:11px;color:var(--muted2);margin-top:1px;">'+miEsc(j.when)+'</div></td>'
+      +'<td><span class="'+(fail?'tag warn':'tag ok')+'" style="font-size:11.5px;">'+(fail?'✗ 失败':'✓ 成功')+'</span><div style="font-size:11px;color:var(--muted2);margin-top:2px;">'+miEsc(j.last)+' · '+miEsc(j.cost)+'</div></td>'
+      +'<td style="font-size:11.5px;line-height:1.5;color:'+(fail?'var(--red)':'var(--muted)')+';">'
+      +'<button class="log-link" data-mijlog="'+j.id+'" title="查看最近 10 次执行记录">'+miEsc(j.log)+' <span style="color:var(--blue);white-space:nowrap;">· 查看10次 ›</span></button></td>'
+      +'<td style="text-align:right;white-space:nowrap;"><button class="btn ghost sm mi-jrun" data-id="'+j.id+'" style="padding:4px 9px;">▶ 立即执行</button></td></tr>';
+  }).join('');
   document.getElementById('miJobShown').textContent=miJobs.length;
 }
+document.querySelector('#miJobTbl tbody').addEventListener('click',e=>{
+  const lg=e.target.closest('button[data-mijlog]');
+  if(lg){const j=miJobs.find(x=>x.id===lg.dataset.mijlog);if(j)showJobLog(j,true);return;}
+  const b=e.target.closest('button.mi-jrun'); if(!b)return;
+  const j=miJobs.find(x=>x.id===b.dataset.id);
+  if(j)toast(`已提交「${j.nm}」单项增量更新（批次 MANUAL-${Date.now().toString().slice(-4)}），执行结果可在运维监控页查看。`);
+});
+/* 风险分档配置表（由宏观迁入保留）：复用 RISK_CFG 数据渲染，字段与图3一致 */
+function miRiskCfgRender(){
+  const tb=document.querySelector('#miRiskCfgTbl tbody'); if(!tb)return;
+  if(typeof RISK_CFG==='undefined'||!RISK_CFG)return; /* RISK_CFG 定义在后文，初始化时跳过，定义处再调 */
+  const dirText={high:'值越高风险越高',low:'值越低风险越高'};
+  tb.innerHTML=RISK_CFG.map((c,i)=>{
+    const ranges=riskRanges?riskRanges(c):((c.cuts||[]).join(', '));
+    const on=c.on!==false;
+    const five=Array.isArray(ranges)?ranges.join(', '):String(ranges);
+    return '<tr><td><b>'+miEsc(c.name)+'</b></td><td style="font-size:12px;">'+miEsc(dirText[c.dir]||c.dir)+'</td>'
+      +'<td class="mono" style="font-size:11.5px;line-height:1.5;">'+miEsc(five)+'</td>'
+      +'<td><label class="sw" title="点击启用 / 停用"><input type="checkbox" data-rcm-toggle="'+i+'"'+(on?' checked':'')+'><span class="sw-track"></span></label><span class="sw-lbl">'+(on?'启用':'停用')+'</span></td>'
+      +'<td style="text-align:right;white-space:nowrap;"><button class="btn ghost sm" data-rcm-edit="'+i+'" style="padding:4px 9px;">编辑</button></td></tr>';
+  }).join('');
+  const c=document.getElementById('miRiskCfgCount'); if(c)c.textContent=RISK_CFG.length;
+}
+/* 微观风险分档：启用切换 + 编辑（5 档区间逗号隔开，直接改数据模型） */
+function rcmSave(i,v){
+  var c=RISK_CFG[i], parts=v.split(/[,，]/).map(function(s){return s.trim();}).filter(Boolean);
+  if(parts.length!==5){toast('5 档区间须为逗号隔开的 5 项（低→高）。');return false;}
+  c.bands=parts; c.cuts=[];
+  riskSync(); syncRiskNote(i); miRiskCfgRender();
+  toast(`已保存「${c.name}」5 档区间，微观数据页档次提示已同步。`);
+  return true;
+}
+document.querySelector('#miRiskCfgTbl tbody')&&document.querySelector('#miRiskCfgTbl tbody').addEventListener('change',function(e){
+  var t=e.target.closest('input[data-rcm-toggle]'); if(!t)return;
+  var c=RISK_CFG[+t.dataset.rcmToggle]; c.on=t.checked; miRiskCfgRender(); riskSync();
+  toast(`「${c.name}」已${c.on?'启用':'停用'}。`);
+});
+document.querySelector('#miRiskCfgTbl tbody')&&document.querySelector('#miRiskCfgTbl tbody').addEventListener('click',function(e){
+  var t=e.target.closest('button[data-rcm-edit]'); if(!t)return;
+  {
+    var i=+t.dataset.rcmEdit, c=RISK_CFG[i];
+    var cur=(c.bands||riskRanges(c)).join(', ');
+    openModal(`编辑风险分档 · ${c.name}`,
+      field('指标',`<input type="text" value="${rEsc(c.name)}" disabled>`)
+      + field('10年5档区间（低→高）<i>*</i>',`<input type="text" id="rcm_bands" value="${rEsc(cur)}" placeholder="极低, 低, 中, 高, 极高">`)
+      + `<div class="mtip">按低→高顺序填 5 项，用逗号隔开（如：＜64%, 64–66.7%, 66.7–73.7%, 73.7–77.9%, ≥77.9%）。5 项正好匹配极低 / 低 / 中 / 高 / 极高 5 档。保存后即时同步 #micro 对应走势卡的档次提示与风险标尺。此为前端演示态，真实系统由配置中心持久化并留审计。</div>`,
+      ()=>rcmSave(i,document.getElementById('rcm_bands').value.trim()));
+    return;
+  }
+});
 function miRulesRender(){
   const num=miRules.reduce((a,r)=>a+TIER_SCORE[r.tier]*r.w,0);
   const den=miRules.reduce((a,r)=>a+r.w,0);
@@ -2221,11 +2296,12 @@ document.getElementById('miUpdAll').onclick=function(btn){
   const b=this;b.disabled=true;const old=b.textContent;b.textContent='增量更新中…';
   setTimeout(()=>{b.disabled=false;b.textContent=old;
     document.getElementById('miStamp').textContent='数据截至 '+new Date().toISOString().slice(0,10)+' 收盘（演示）';
-    toast('微观数据增量更新已提交（T+1 05:00 口径，演示态未写库）。');},1200);
+    toast('微观数据增量更新已提交（T+1 03:00 口径，演示态未写库）。');},1200);
 };
 /* 定时任务新增 / 权重批量配置按钮：效果图演示态，给出明确提示（暂不开发） */
-document.getElementById('miJobNew').onclick=()=>toast('定时任务新增为演示占位：任务按 T+1 05:00 口径固定，配置功能暂未开发。');
+var _miJobNew=document.getElementById('miJobNew'); if(_miJobNew)_miJobNew.onclick=()=>toast('定时任务新增为演示占位：任务按 T+1 03:00 口径固定，配置功能暂未开发。');
 document.getElementById('miRuleEdit').onclick=()=>toast('请点表格每行「改权重」逐个配置（1~5 分）；批量配置为演示占位。');
+var _miRcReset=document.getElementById('miRcReset'); if(_miRcReset)_miRcReset.onclick=()=>toast('风险分档已恢复默认 2026-12 定档（演示态）。');
 document.getElementById('miCard').onchange=miItemsRender;
 document.getElementById('miKw').oninput=miItemsRender;
 /* tab 切换：items / jobs / rules，切换时按需渲染 */
@@ -2236,10 +2312,10 @@ document.querySelectorAll('#maTabs button').forEach(btn=>{
       const el=document.getElementById('maTab-'+k); if(el)el.style.display=btn.dataset.mtab===k?'':'none';
     });
     if(btn.dataset.mtab==='jobs')miJobsRender();
-    if(btn.dataset.mtab==='rules')miRulesRender();
+    if(btn.dataset.mtab==='rules'){miRulesRender();miRiskCfgRender();}
   };
 });
-miItemsRender();miJobsRender();miRulesRender();
+miItemsRender();miJobsRender();miRulesRender();miRiskCfgRender();
 /* 机构下拉初始化 */
 document.getElementById('jbOrg').innerHTML='<option value="">全部</option>'+[...new Set(jobs.map(j=>j.src||''))].filter(Boolean).map(o=>`<option>${o}</option>`).join('');
 dmRender(); jbRender();
@@ -2712,7 +2788,7 @@ function renderAlertRules(){
     return '<tr><td class="mono">'+aEsc(r.id)+'</td><td class="mono">'+aEsc(r.metric)+(inDict?'':' <span class="tag" style="font-size:10px;background:#f1f3f6;color:#5d7085;">字典外</span>')+'</td><td>'+aEsc(r.type)+'</td>'
       +'<td class="mono" style="font-size:12px;">'+aEsc(condText(r))+'</td>'
       +'<td><span class="lv" style="background:'+lvBg+';color:'+lvCo+';">'+aEsc(r.level)+'</span></td>'
-      +'<td><span class="lv '+(r.on?'on':'off')+'">'+(r.on?'启用':'停用')+'</span></td>'
+      +'<td><label class="sw" title="点击启用 / 停用"><input type="checkbox" data-atoggle="'+aEsc(r.id)+'"'+(r.on?' checked':'')+'><span class="sw-track"></span></label><span class="sw-lbl">'+(r.on?'启用':'停用')+'</span></td>'
       +'<td style="text-align:right;white-space:nowrap;">'
       +'<button class="btn ghost sm" data-aedit="'+aEsc(r.id)+'" style="padding:4px 9px;">编辑</button> '
       +'<button class="btn ghost sm" data-adel="'+aEsc(r.id)+'" style="padding:4px 9px;color:var(--red);">删除</button>'
@@ -2720,20 +2796,20 @@ function renderAlertRules(){
   }).join('');
   const c=document.getElementById('alertRuleCount'); if(c)c.textContent=alertRules.length;
 }
-/* 触发条件控件：按规则类型变换，阈值不写文字描述 */
+/* 触发条件控件：按规则类型变换。单位由数据项口径自动带出、直接展示（不输入框），
+   数值 val 与单位 unit 在数据模型里分两字段。输入框收窄、一行内展示。 */
 function condForm(r){
   const d=r||{type:'阈值',op:'>',val:'',unit:'',n:'3'};
   const ops=['>','>=','<','<=','='].map(x=>`<option${x===d.op?' selected':''}>${x}</option>`).join('');
+  const unit=`<span class="unit-tag" style="display:inline-block;min-width:24px;padding:5px 6px;font-size:12px;color:var(--muted);background:#f1f3f6;border-radius:6px;text-align:center;">${aEsc(d.unit||'')}</span>`;
   if(d.type==='符号反转') return `<div class="mhint">符号反转无数值参数：由负转正或由正转负即命中。</div>`;
-  if(d.type==='连续期') return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-      <span>连续</span><input type="number" id="f_n" value="${aEsc(d.n||'3')}" style="width:62px;" min="1"><span>期</span>
-      <select id="f_op" style="width:74px;">${ops}</select>
-      <input type="number" step="any" id="f_val" value="${aEsc(d.val)}" style="width:96px;" placeholder="数值">
-      <input type="text" id="f_unit" value="${aEsc(d.unit||'')}" style="width:64px;" placeholder="单位"></div>`;
-  return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-      <select id="f_op" style="width:74px;">${ops}</select>
-      <input type="number" step="any" id="f_val" value="${aEsc(d.val)}" style="width:120px;" placeholder="数值">
-      <input type="text" id="f_unit" value="${aEsc(d.unit||'')}" style="width:80px;" placeholder="单位（如 %）"></div>`;
+  if(d.type==='连续期') return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:nowrap;white-space:nowrap;">
+      <span>连续</span><input type="number" id="f_n" value="${aEsc(d.n||'3')}" style="width:52px;" min="1"><span>期</span>
+      <select id="f_op" style="width:64px;">${ops}</select>
+      <input type="number" step="any" id="f_val" value="${aEsc(d.val)}" style="width:70px;" placeholder="xx.xx">${unit}</div>`;
+  return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:nowrap;white-space:nowrap;">
+      <select id="f_op" style="width:64px;">${ops}</select>
+      <input type="number" step="any" id="f_val" value="${aEsc(d.val)}" style="width:70px;" placeholder="xx.xx">${unit}</div>`;
 }
 function alertRuleForm(r){
   const isNew=!r;
@@ -2742,7 +2818,7 @@ function alertRuleForm(r){
   const sel=(arr,cur)=>arr.map(x=>`<option${x===cur?' selected':''}>${x}</option>`).join('');
   return field('数据项 <i>*</i>',`<select id="f_metric"><option value="">请选择已接入数据项</option>${opts}</select>`)+
     field('规则类型',`<select id="f_type" onchange="document.getElementById('f_condBox').innerHTML=condForm({type:this.value,op:'>',val:'',unit:'',n:'3'})">${sel(['阈值','连续期','符号反转'],d.type)}</select>`)+
-    field('触发条件 <i>*</i>',`<div id="f_condBox">${condForm(d)}</div>`)+
+    `<div class="mf"><label style="white-space:nowrap;">触发条件 <i>*</i></label><div id="f_condBox">${condForm(d)}</div></div>`+
     field('级别',`<select id="f_level">${sel(['预警','提示','参考'],d.level)}</select>`)+
     field('启用',`<select id="f_on"><option value="1"${d.on?' selected':''}>启用</option><option value="0"${!d.on?' selected':''}>停用</option></select>`)+
     `<div class="mtip">数据项仅可从已接入数据项中选择；规则类型限阈值 / 连续期 / 符号反转。命中后只在宏观数据观察页生成提醒日志，不写回 macro_signal。${isNew?'保存后自动分配新编号。':''}</div>`;
@@ -2751,8 +2827,9 @@ function saveAlertRule(id){
   const v=x=>{const e=document.getElementById(x);return e?e.value.trim():'';};
   const metric=v('f_metric'), type=v('f_type');
   if(!metric){toast('请选择数据项。');return false;}
+  const oldRule=id?alertRules.find(x=>x.id===id):null;
   const obj={metric:metric,type:type,op:type==='符号反转'?'':v('f_op'),
-    val:type==='符号反转'?'':v('f_val'),unit:type==='符号反转'?'':v('f_unit'),
+    val:type==='符号反转'?'':v('f_val'),unit:type==='符号反转'?'':(oldRule?oldRule.unit:''),
     n:type==='连续期'?v('f_n'):'',level:v('f_level'),on:v('f_on')==='1'};
   if(type!=='符号反转'&&obj.val===''){toast('请填写触发数值。');return false;}
   if(id){
@@ -2783,6 +2860,12 @@ document.querySelector('#alertCfgTbl tbody').addEventListener('click',e=>{
       '确认删除');
   }
 });
+document.querySelector('#alertCfgTbl tbody').addEventListener('change',e=>{
+  const t=e.target.closest('input[data-atoggle]'); if(!t)return;
+  const r=alertRules.find(x=>x.id===t.dataset.atoggle); if(!r)return;
+  r.on=t.checked; renderAlertRules();
+  toast(`规则「${r.id}」已${r.on?'启用':'停用'}。`);
+});
 renderAlertRules();
 
 /* ===== 数据管理 · 风险分档配置（默认当前双轨范围；编辑实时驱动 #micro 走势卡标尺） ===== */
@@ -2798,6 +2881,7 @@ var RISK_DEFAULT=[
  {key:'crowd_conc',name:'全市场拥挤度',dir:'high',exp:'近1年分位，值越高越拥挤',expTier:'高',cuts:['50.57','52.86','56.32','60.18'],pctTier:'高',unit:'%',on:true}
 ];
 var RISK_CFG=JSON.parse(JSON.stringify(RISK_DEFAULT));
+if(typeof miRiskCfgRender==='function')miRiskCfgRender();
 /* 综合风控叠加参数（默认：基础1.00 + 每项0.20，触发档=高及以上） */
 var RISK_AGG_DEFAULT={base:1.00, step:0.20, trigger:'高', on:true};
 var RISK_AGG=JSON.parse(JSON.stringify(RISK_AGG_DEFAULT));
@@ -2808,7 +2892,8 @@ function riskFinal(c){
   return RISK_LEVELS[Math.max(ei,pi)]; /* 取更保守 */
 }
 function riskRanges(c){
-  var cuts=c.cuts, u=c.unit;
+  if(Array.isArray(c.bands)&&c.bands.length===5) return c.bands; /* 页面可编辑的 5 档区间优先 */
+  var cuts=c.cuts||[], u=c.unit;
   if(c.dir==='high') return ['< '+cuts[0]+u,cuts[0]+' ~ '+cuts[1]+u,cuts[1]+' ~ '+cuts[2]+u,cuts[2]+' ~ '+cuts[3]+u,'≥ '+cuts[3]+u];
   return ['≥ '+cuts[0]+u,cuts[1]+' ~ '+cuts[0]+u,cuts[2]+' ~ '+cuts[1]+u,cuts[3]+' ~ '+cuts[2]+u,'< '+cuts[3]+u];
 }
@@ -2827,6 +2912,7 @@ function riskSync(){
 }
 function riskRender(){
   var tb=document.querySelector('#riskCfgTbl tbody');
+  if(!tb)return; /* 宏观表已删；微观预警规则用 miRiskCfgRender */
   tb.innerHTML=RISK_CFG.map(function(c,i){
     var lv=riskFinal(c), ri=RISK_LEVELS.indexOf(lv);
     return '<tr><td><b>'+rEsc(c.name)+'</b></td>'
@@ -2881,20 +2967,23 @@ function syncRiskNote(i){
   var tail=`.当前${cur}处${riskFinal(c)}档(经验${c.expTier}/分位${c.pctTier},双轨取保守)。口径=`+note.textContent.split('口径=')[1];
   note.textContent=head+body+tail;
 }
-document.getElementById('rcReset').onclick=()=>openModal('恢复默认风险配置',
+var _rcReset=document.getElementById('rcReset');
+if(_rcReset)_rcReset.onclick=()=>openModal('恢复默认风险配置',
   `<div class="mtip" style="margin:6px 0 14px;">确认将 5 项风险分档配置恢复为当前双轨校准默认范围？所有自定义修改将丢失，此操作不可恢复。</div>`,
-  ()=>{RISK_CFG=JSON.parse(JSON.stringify(RISK_DEFAULT));RISK_AGG=JSON.parse(JSON.stringify(RISK_AGG_DEFAULT));riskSync();RISK_CFG.forEach((c,i)=>syncRiskNote(i));riskRender();aggRender();toast('已恢复 5 项默认风险分档与综合叠加参数。');},
+  ()=>{RISK_CFG=JSON.parse(JSON.stringify(RISK_DEFAULT));RISK_AGG=JSON.parse(JSON.stringify(RISK_AGG_DEFAULT));riskSync();riskRender();miRiskCfgRender();aggRender&&document.getElementById('aggView')&&aggRender();toast('已恢复 5 项默认风险分档。');},
   '恢复默认');
-document.querySelector('#riskCfgTbl tbody').addEventListener('click',e=>{
+var _riskTb=document.querySelector('#riskCfgTbl tbody');
+if(_riskTb)_riskTb.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b)return;
   if(b.dataset.rcedit!==undefined){const i=+b.dataset.rcedit;openModal(`编辑风险配置 · ${RISK_CFG[i].name}`,riskForm(i),()=>riskSave(i));return;}
   if(b.dataset.rcrest!==undefined){
     const i=+b.dataset.rcrest;
     RISK_CFG[i]=JSON.parse(JSON.stringify(RISK_DEFAULT[i]));
-    riskSync();syncRiskNote(i);riskRender();toast(`已还原「${RISK_CFG[i].name}」为默认配置。`);
+    riskSync();riskRender();miRiskCfgRender();toast(`已还原「${RISK_CFG[i].name}」为默认配置。`);
   }
 });
 riskRender();
+miRiskCfgRender();
 /* 综合风控过滤仪表：读取 RISK_AGG 配置实时计算 */
 function renderRiskDash(){
   var box=document.getElementById('riskDash'); if(!box)return;
@@ -2955,13 +3044,15 @@ function aggSave(){
   aggRender(); renderRiskDash();
   toast('综合风控叠加参数已保存，仪表已同步。');
 }
-document.getElementById('aggEdit').onclick=()=>openModal('编辑综合风控叠加参数',aggForm(),()=>aggSave());
+/* 风险分档配置已移至微观管理「预警规则」Tab；宏观页不再渲染 aggEdit / aggView。 */
+var _aggEdit=document.getElementById('aggEdit');
+if(_aggEdit)_aggEdit.onclick=()=>openModal('编辑综合风控叠加参数',aggForm(),()=>aggSave());
 document.getElementById('rdGoCfg').onclick=function(){
-  setRoute('macroadmin'); goto('macroadmin');
-  var rt=document.querySelector('[data-dtab=riskcfg]'); if(rt)rt.click();
-  setTimeout(function(){var c=document.getElementById('aggView'); if(c&&c.scrollIntoView)c.scrollIntoView({block:'center'});},120);
+  setRoute('microadmin'); goto('microadmin');
+  var rt=document.querySelector('[data-mtab=rules]'); if(rt)rt.click();
+  setTimeout(function(){var c=document.getElementById('maTab-rules'); if(c&&c.scrollIntoView)c.scrollIntoView({block:'center'});},120);
 };
-aggRender();
+if(document.getElementById('aggView'))aggRender();
 renderRiskDash();
 
 /* ② 卡片点击 → 展开该指标完整分项明细（§1.2.2，仅下传中观、不进状态机） */
