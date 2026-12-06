@@ -295,9 +295,12 @@ export default function MicroPage() {
     <section id="micro">
       <div className="page-h">
         <b>微观数据 · 市场观察与行业选择</b>
-        <span className="sec-sub">
-          数据截至 {pageState === "loading" ? "—" : (asOf ?? "—")}{asOf ? " 收盘" : ""}
-          {" "}· 中观 ⏸ 暂缓 · skipped · 候选清单 · 未总装
+        <span className="sec-sub micro-status">
+          <span>数据截至 {pageState === "loading" ? "—" : (asOf ?? "—")}{asOf ? " 收盘" : ""}{" "}</span>
+          <span>· 中观 ⏸ 暂缓{" "}</span>
+          <span>· skipped{" "}</span>
+          <span>· 候选清单{" "}</span>
+          <span>· 未总装</span>
         </span>
       </div>
 

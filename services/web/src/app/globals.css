@@ -554,6 +554,36 @@ select, input[type="text"] {
   .rd-dims { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .rd-dim { padding: 8px 9px; }
   .rd-dim .n { font-size: 10px; }
+  /* BUG-0001 · 430px 窄屏防横向裁切：以下规则只作用于 #micro，不动全局断点基线 */
+  #micro .page-h { gap: 6px; }
+  /* 页头状态行 / 区副标题独占一行并留右侧安全边；按片段换行，文字完整不硬裁切 */
+  #micro .page-h .sec-sub,
+  #micro .sec-bar .sec-sub {
+    flex: 1 1 100%; min-width: 0; max-width: 90%;
+    overflow-wrap: anywhere; line-height: 1.55;
+  }
+  #micro .micro-status {
+    display: flex; flex-wrap: wrap; column-gap: 5px; row-gap: 1px;
+    min-width: 0; max-width: 90%;
+  }
+  #micro .micro-status > span { white-space: nowrap; }
+  #micro .foot-note { max-width: 90%; overflow-wrap: anywhere; }
+  /* 风控仪表/走势卡留右侧安全边；2 列 + 第 5 维跨列、走势卡单列结构不变（A-RISK-06 / A-AD12-03） */
+  #micro .risk-dash,
+  #micro .mt-grid2 .mt-card { max-width: 90%; }
+  #micro .rd-dim,
+  #micro .rd-dim .n, #micro .rd-dim .v, #micro .rd-dim .t { min-width: 0; }
+  #micro .rd-dim .t { overflow-wrap: anywhere; }
+  /* 图例：整行独占且可收缩，数值/涨跌幅优先完整显示，仅名称过长时省略 */
+  #micro .mt-grid2 .mt-lg { flex: 1 1 100%; min-width: 0; }
+  #micro .mt-lg .n { min-width: 0; }
+  #micro .mt-lg .v { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #micro .mt-lg .d { flex: 0 0 auto; min-width: 52px; }
+  /* hover 浮层不超过图表容器宽度，tipLeft 的左右翻转防溢出计算才有效 */
+  #micro .mt-tip { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  #micro .mt-tip .r { gap: 8px; min-width: 0; }
+  #micro .mt-tip .r span,
+  #micro .mt-tip .r b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* ② 命中日志（效果图 #macro JS 2141–2153 · .al-item.hit / .al-tag.warn）
