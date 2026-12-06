@@ -43,8 +43,8 @@
       "cloud_key": "路演PPT.pptx"
     },
     "量化选股系统·决策登记.md": {
-      "md5": "24b7eb9928c26014d3b0c42e7e5cfb2b",
-      "size": 14374,
+      "md5": "cc42ea2f6a0507fb26122635991081ff",
+      "size": 14507,
       "cloud_key": "量化选股系统·决策登记.md"
     },
     "量化选股系统·数据库DDL.sql": {
@@ -58,18 +58,18 @@
       "cloud_key": "量化选股系统·数据库ER图.html"
     },
     "量化选股系统·数据库设计文档.md": {
-      "md5": "98240ff79d96a5db207a21ea6ee78378",
-      "size": 20782,
+      "md5": "e046bb8d13cd562de2c047f8966f54ee",
+      "size": 20778,
       "cloud_key": "量化选股系统·数据库设计文档.md"
     },
     "量化选股系统·数据策略总文档.md": {
-      "md5": "b5f2d61f22cd031c95e4e0cc006571b5",
-      "size": 203220,
+      "md5": "fb8de863b57a76b3ce96da4cb098a13d",
+      "size": 203344,
       "cloud_key": "量化选股系统·数据策略总文档.md"
     },
     "量化选股系统·环境与初始化文档.md": {
-      "md5": "b9f68f04ec298c3735ef16dfe066ea2e",
-      "size": 26022,
+      "md5": "b710b7d2b62a64ccd29a328c61e48d3a",
+      "size": 26036,
       "cloud_key": "量化选股系统·环境与初始化文档.md"
     },
     "量化选股系统·申万一级行业ETF映射表.md": {
@@ -78,13 +78,13 @@
       "cloud_key": "量化选股系统·申万一级行业ETF映射表.md"
     },
     "量化选股系统·系统设计总文档.md": {
-      "md5": "9edd6bfbb77c0159ef4f3cf0dc80aff8",
-      "size": 92976,
+      "md5": "36d8c619df9dedf79845106168ab9e94",
+      "size": 94260,
       "cloud_key": "量化选股系统·系统设计总文档.md"
     },
     "量化选股系统·需求文档.md": {
-      "md5": "9876c5dcba2e170b4ee3950e78fe0089",
-      "size": 154881,
+      "md5": "85c2d4e523925d6a11f2b5c3b931842b",
+      "size": 149618,
       "cloud_key": "量化选股系统·需求文档.md"
     },
     "specs/M1因子实验室开发Spec-2026.12.01.md": {
@@ -98,23 +98,23 @@
       "cloud_key": "specs/M1因子实验室开发Spec-2026.12.01.spec.yaml"
     },
     "specs/宏观数据观察页改造Spec-2026.11.28.md": {
-      "md5": "8326bee059348c653fe186422644bd67",
-      "size": 18978,
+      "md5": "a26b4980b49b22f995de70195d53151c",
+      "size": 20450,
       "cloud_key": "specs/宏观数据观察页改造Spec-2026.11.28.md"
     },
     "specs/宏观数据观察页改造Spec-2026.11.28.spec.yaml": {
-      "md5": "15d345faa6ef430eba4264327ec46fa9",
-      "size": 28320,
+      "md5": "b9ef8afe1a49555d32332355821b3adc",
+      "size": 32463,
       "cloud_key": "specs/宏观数据观察页改造Spec-2026.11.28.spec.yaml"
     },
     "specs/微观数据页开发Spec-2026.12.03.md": {
-      "md5": "c0edd7b9ca6994a31d4f49cc5b44285a",
-      "size": 12687,
+      "md5": "ab7690b7ca5e5dd8e5a26dbb5423f813",
+      "size": 13524,
       "cloud_key": "specs/微观数据页开发Spec-2026.12.03.md"
     },
     "specs/微观数据页开发Spec-2026.12.03.spec.yaml": {
-      "md5": "2c8e83c4d4c062149cf1a5ecac362b8a",
-      "size": 17532,
+      "md5": "5d35b060b0dedd0100a2829e75bd651b",
+      "size": 19277,
       "cloud_key": "specs/微观数据页开发Spec-2026.12.03.spec.yaml"
     },
     "tracking/M1因子实验室开发-2026.12.01.md": {
@@ -123,18 +123,18 @@
       "cloud_key": "tracking/M1因子实验室开发-2026.12.01.md"
     },
     "tracking/全量需求跟踪-2026.11.19.md": {
-      "md5": "61b4df1929090f630f825b8f966f0900",
-      "size": 16917,
+      "md5": "6f4e192c4754aa2733b0d92ed3db0d8d",
+      "size": 16963,
       "cloud_key": "tracking/全量需求跟踪-2026.11.19.md"
     },
     "tracking/宏观数据观察页改造-2026.11.28.md": {
-      "md5": "358e97d3114a4bf32d072cc05c985a52",
-      "size": 7732,
+      "md5": "c11a31ea6cca7bfd4d1a2cfb50630d02",
+      "size": 6668,
       "cloud_key": "tracking/宏观数据观察页改造-2026.11.28.md"
     },
     "tracking/微观数据页开发-2026.12.03.md": {
-      "md5": "d2494a8725a4e36f3e54f5317c6c7095",
-      "size": 9404,
+      "md5": "a19e9c2198219ba8e30ab754954c2465",
+      "size": 9747,
       "cloud_key": "tracking/微观数据页开发-2026.12.03.md"
     }
   }

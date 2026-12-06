@@ -1,13 +1,13 @@
 # 由 compile_spec.py 从 Spec MD 确定性编译，非手写真源
 meta:
   spec_source: 微观数据页开发Spec-2026.12.03.md
-  source_md5: c0edd7b9ca6994a31d4f49cc5b44285a
+  source_md5: ab7690b7ca5e5dd8e5a26dbb5423f813
   compiler: compile_spec.py v1.0
   classification: heuristic_v1
 traceability:
   tracking_sheet: 微观数据页开发-2026.12.03
   kou_jing_yuan: 《需求文档》§5.9.3 P11、§5.9.2 AD-12、§5.9.1 R-AD-16、§5.2.4 AD-02⑤ 风险分档配置；《数据策略总文档》§3.2.3 五类观测口径（含全市场拥挤度/成交集中度）、§3.2.3.1
-    风控过滤维度与综合风险系数、近 10 年 5 档双轨校准；《系统设计总文档》§3.7 风险分档配置契约。页面布局以《管理端效果图》`#micro` / `#datamgmt` 锚点为唯一载体。本 Spec 只做开发拆解与验收，不复制口径；冲突以口径源为准。
+    风控过滤维度与综合风险系数、近 10 年 5 档双轨校准；《系统设计总文档》§3.7 风险分档配置契约。页面布局以《管理端效果图》`#micro` / `#microadmin` 锚点为唯一载体。本 Spec 只做开发拆解与验收，不复制口径；冲突以口径源为准。
   decision_id: []
 gates:
   dev_entry:
@@ -20,7 +20,7 @@ gates:
     status: 已同步
     consequence: 未同步不得开工
   - id: G3
-    item: 《管理端效果图》`#micro` 四卡两列与 hover 定稿
+    item: 《管理端效果图》`#micro` 五卡两列、hover 与 `#microadmin` 预警规则 Tab 定稿
     status: 已定稿
     consequence: 页面开发以新效果图为基线
   - id: G4
@@ -59,14 +59,14 @@ gates:
     enabled: true
     runner: verify/effective_gate.sh
     evidence: .dev-loop/gate_evidence.json
-    min_failed_clauses: 38
+    min_failed_clauses: 43
     import_assert: true
   dod:
   - G1~G4 文档与数据同步完成并渲染发布。
   - AD-12 与 MI-07 逐条通过 §4 验收行，测试与实现同 PR。
   - 观察区五卡布局、hover 当日数据、四态齐备，近 1 年约 243 点核对一致；② 下钻区节点数 = 0。
   - 五类口径与分量逐字段对齐契约（含全市场拥挤度），缺数空态不补零不外推，宏观字段出现数 = 0。
-  - 双轨标尺、综合风控仪表与叠加参数联动只读，联动前后 `macro_signal` 快照全等。
+  - 双轨标尺、综合风控仪表与 `#microadmin` 5 档区间 / 权重联动只读，联动前后 `macro_signal` 快照全等。
   - 全部门禁绿，无跳过用例。
 input_domain:
 - id: IN-01
@@ -95,11 +95,15 @@ input_domain:
   maps_to: []
 - id: IN-07
   name: 综合风控仪表
-  shape: 观察区顶部按触发档位维度数叠加：综合系数 = `base` + 触发项数 × `step`，`base` / `step` / `trigger` / `on` 由 `#datamgmt` 可配；只读展示，不出仓位
+  shape: 观察区顶部按触发档位维度数叠加：综合系数 = `base` + 触发项数 × `step`，`base` / `step` / `trigger` / `on` 维持出厂默认（1.00 / 0.20 / 高 / 启用），本期无独立配置入口；只读展示，不出仓位
   maps_to: []
 - id: IN-08
+  name: 五维加权总分
+  shape: 档位分 1–5 × 权重 1–5，总分 = Σ(档位分 × 权重) ÷ Σ权重，五档映射极低 / 低 / 中 / 高 / 极高；权重在 `#microadmin` 可配
+  maps_to: []
+- id: IN-09
   name: 配置联动
-  shape: 编辑配置后 `#micro` 标尺与脚注同步刷新，不写 `macro_signal`
+  shape: 5 档区间与逐项启停在 `#microadmin` 编辑后，`#micro` 标尺与脚注同步刷新，不写 `macro_signal`
   maps_to: []
 acceptance:
 - id: A-AD12-01
@@ -375,11 +379,11 @@ acceptance:
   decision_id: D-25
 - id: A-RISK-04
   source: '### 4.3 AD-12 风险分档联动'
-  given: 叠加参数可配
-  when: 仪表系数与配置计算值逐字段全等
+  given: 叠加默认态
+  when: 仪表系数与出厂默认计算值逐字段全等
   then:
   - op: snapshot_equal
-  raw: 仪表系数与配置计算值逐字段全等
+  raw: 仪表系数与出厂默认计算值逐字段全等
   decision_id: D-25
 - id: A-RISK-05
   source: '### 4.3 AD-12 风险分档联动'
@@ -405,6 +409,57 @@ acceptance:
     target: 时风控维度卡列
     value: 2
   raw: ≤560px 时风控维度卡列数 = 2，第 5 卡跨列展示且卡片重叠数 = 0
+  decision_id: D-25
+- id: A-RISK-07
+  source: '### 4.3 AD-12 风险分档联动'
+  given: 配置入口位置
+  when: 配置入口 显示「预警规则」
+  then:
+  - op: text_eq
+    value: 预警规则
+  raw: 配置入口 显示「预警规则」
+  decision_id: D-25
+- id: A-RISK-08
+  source: '### 4.3 AD-12 风险分档联动'
+  given: 风险配置表
+  when: 风险配置表 行数 = 5
+  then:
+  - op: count_eq
+    target: 行
+    value: 5
+  raw: 风险配置表 行数 = 5
+  decision_id: D-25
+- id: A-RISK-09
+  source: '### 4.3 AD-12 风险分档联动'
+  given: 5 档区间
+  when: 5档区间项 数 = 5
+  then:
+  - op: count_eq
+    target: 5档区间项
+    value: 5
+  raw: 5档区间项 数 = 5
+  decision_id: D-25
+- id: A-RISK-10
+  source: '### 4.3 AD-12 风险分档联动'
+  given: 加权总分
+  when: 总分公式 含「档位分 × 权重」
+  then:
+  - op: text_contains
+    value: 档位分 × 权重
+  raw: 总分公式 含「档位分 × 权重」
+  decision_id: D-25
+- id: A-RISK-11
+  source: '### 4.3 AD-12 风险分档联动'
+  given: 逐项启停
+  when: 启用开关 节点数 = 5
+  then:
+  - op: count_eq
+    target: 启用开关
+    value: 5
+  - op: count_eq
+    target: 节点
+    value: 5
+  raw: 启用开关 节点数 = 5
   decision_id: D-25
 negative:
 - id: N-AD12-01
@@ -470,15 +525,15 @@ negative:
 - id: N-RISK-01
   source: '### 4.3 AD-12 风险分档联动'
   given: 只读展示
-  when: 配置入口节点数 = 0，编辑控件节点数 = 0
+  when: '`#micro` 内配置入口节点数 = 0，编辑控件节点数 = 0'
   then:
   - op: count_eq
-    target: 配置入口
+    target: 内配置入口
     value: 0
   - op: count_eq
-    target: 配置入口节点
+    target: 内配置入口节点
     value: 0
-  raw: 配置入口节点数 = 0，编辑控件节点数 = 0
+  raw: '`#micro` 内配置入口节点数 = 0，编辑控件节点数 = 0'
   decision_id: D-25
 - id: N-RISK-02
   source: '### 4.3 AD-12 风险分档联动'
@@ -504,7 +559,7 @@ forbidden:
   shape: 观察区不反写 `macro_signal`、不改 `confidence`、不触发调仓
 - object: 跨页隔离
   supplied_by: 待声明
-  shape: 风险配置写入只在 `#datamgmt`，页面侧只读展示且不产生信号副作用
+  shape: 风险配置写入只在 `#microadmin` 预警规则 Tab，`#micro` 只读展示且不产生信号副作用
 state:
   runtime: .dev-loop/state.json
   sheet: 微观数据页开发-2026.12.03

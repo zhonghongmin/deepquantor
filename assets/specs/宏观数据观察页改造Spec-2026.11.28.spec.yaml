@@ -1,13 +1,14 @@
 # 由 compile_spec.py 从 Spec MD 确定性编译，非手写真源
 meta:
   spec_source: 宏观数据观察页改造Spec-2026.11.28.md
-  source_md5: 8326bee059348c653fe186422644bd67
+  source_md5: a26b4980b49b22f995de70195d53151c
   compiler: compile_spec.py v1.0
   classification: heuristic_v1
 traceability:
   tracking_sheet: 宏观数据观察页改造-2026.11.28
   kou_jing_yuan: 《需求文档》§5.9.3 P10（两区稿）、§5.2.3（修订）、§5.2.4 R-AD-17，§5.9.3 P3「Tab · 风险分档配置」、§5.2.4 R-AD-18；《数据策略总文档》§1.2 ④、§1.15、§1.16、§3.2.3.1
-    综合风险系数；《系统设计总文档》§3.7 风险分档配置契约；《数据库DDL.sql》`task.risk_tier_config`。布局以《管理端效果图》`#macro` / `#datamgmt` 锚点为唯一载体。本 Spec 只做开发拆解与验收，不复制口径；冲突以口径源为准。
+    综合风险系数；《系统设计总文档》§3.7 风险分档配置契约；《数据库DDL.sql》`task.risk_tier_config`。布局以《管理端效果图》`#macro` / `#macroadmin` / `#microadmin`
+    锚点为唯一载体。本 Spec 只做开发拆解与验收，不复制口径；冲突以口径源为准。
   decision_id: []
 gates:
   dev_entry:
@@ -20,8 +21,8 @@ gates:
     status: 待同步
     consequence: 未同步不得开工
   - id: G3
-    item: 《管理端效果图》`#macro` 改为两区、`#datamgmt` 增加预警规则配置 Tab
-    status: 待改
+    item: 《管理端效果图》`#macro` 两区、`#macroadmin` 三 Tab、`#microadmin` 预警规则 Tab 定稿
+    status: 已定稿
     consequence: 页面开发以新效果图为基线
   - id: G4
     item: 六项验证层数据源采集/DDL 齐备（PPI 细项、工业利润、固投、社零、工增、进出口）
@@ -55,7 +56,7 @@ gates:
   - level: 契约
     requirement: 页面字段白名单（无 `regime`/`asset_alloc`/`equity_weight`）；只读隔离反例；规则指标必须来自数据项字典；配置字段白名单、切点有序、结论档只读、零写回与序列隔离反例
   - level: 前端
-    requirement: 两区四态、字段白名单、结构断言（section 数 = 2）、规则 Tab 与风险分档 Tab 存在、路由键对齐；展示侧结构断言归微观表 Spec
+    requirement: 两区四态、字段白名单、结构断言（section 数 = 2）、`#macroadmin` 三 Tab 与 `#microadmin` 预警规则 Tab 存在、路由键对齐；展示侧结构断言归微观表 Spec
   - level: 门禁
     requirement: 提交前 `compile_spec.py check`（编译锁零漂移）+ pytest + ruff + vitest + tsc 全绿，覆盖率 ≥ 80%；门禁红不得提交
   coverage:
@@ -67,14 +68,14 @@ gates:
     enabled: true
     runner: verify/effective_gate.sh
     evidence: .dev-loop/gate_evidence.json
-    min_failed_clauses: 61
+    min_failed_clauses: 74
     import_assert: true
   dod:
   - G1~G3 文档同步完成并渲染发布；G6~G7 仅约束 AD-02⑤，缺表时相关断言留空态、不臆造落库结果。
   - AD-10/13/14/AD-02④/AD-02⑤ 逐条通过 §4 验收行，测试与实现同 PR。
   - '`#macro` 两区齐备，周期判定、周期回溯、预测信号节点数 = 0、配置字段出现数 = 0。'
   - 六项关键数据齐备，走势无补零/填充/外推；预警命中零写回；规则指标来自数据项字典。
-  - AD-02⑤ 配置对象符合字段白名单、多余字段 = 0、切点有序、结论档服务端计算不落库；配置写入前后 `macro_signal` 与原始观测序列快照逐字段全等，仓位字段出现数 = 0。
+  - AD-02⑤ 配置对象符合字段白名单、多余字段 = 0、5 档区间齐备、切点有序、结论档服务端计算不落库；配置写入前后 `macro_signal` 与原始观测序列快照逐字段全等，仓位字段出现数 = 0。
   - 两套逻辑不交叉：本 Spec 不出现展示侧条目状态，微观表 Spec 不出现配置侧条目状态。
   - '**编译锁通过**：`compile_spec.py check` 零漂移，spec.yaml 与 §4 断言双向一致。'
   - 全部门禁绿，无跳过用例。
@@ -101,25 +102,29 @@ input_domain:
   maps_to: []
 - id: IN-06
   name: 配置唯一写入口
-  shape: 风险分档配置只由 `#datamgmt` 写入，展示侧写入节点数 = 0
+  shape: 风险分档配置只由 `#microadmin` 预警规则 Tab 写入，展示侧写入节点数 = 0
   maps_to: []
 - id: IN-07
   name: 配置字段白名单
-  shape: 分档项多余字段 = 0；叠加对象字段限 base / step / trigger / on
+  shape: 分档项多余字段 = 0；叠加对象字段限 base / step / trigger / on，叠加参数维持出厂默认
   maps_to: []
 - id: IN-08
+  name: 区间与开关
+  shape: 10 年 5 档区间按低→高逗号分隔 5 项；逐项启停走开关，停用项不参与加权与触发
+  maps_to: []
+- id: IN-09
   name: 切点有序
   shape: 4 个切点按指标值升序，非升序提交 → 抛错（股债性价比反向映射）
   maps_to: []
-- id: IN-09
+- id: IN-10
   name: 结论档只读
   shape: 结论档服务端计算不落库，手工写入 → 抛错
   maps_to: []
-- id: IN-10
+- id: IN-11
   name: 综合系数
   shape: 综合系数 = `base + 触发项数 × step`
   maps_to: []
-- id: IN-11
+- id: IN-12
   name: 配置零写回
   shape: 配置写入前后 `macro_signal` 与原始观测序列快照逐字段全等
   maps_to: []
@@ -388,7 +393,7 @@ acceptance:
   raw: 给定 PMI 连续 3 期 ≥50 → AL-03 命中日志 1 条
   decision_id: D-19
 - id: A-AD02-01
-  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
   given: 规则列表
   when: 初始 AL-01~08 规则 出现数 = 8
   then:
@@ -403,7 +408,7 @@ acceptance:
   raw: 初始 AL-01~08 规则 出现数 = 8
   decision_id: D-19
 - id: A-AD02-02
-  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
   given: 新增规则
   when: 提交新增 → 规则数 +1 且编号 = 当前最大编号 +1
   then:
@@ -412,7 +417,7 @@ acceptance:
   raw: 提交新增 → 规则数 +1 且编号 = 当前最大编号 +1
   decision_id: D-19
 - id: A-AD02-03
-  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
   given: 删除规则
   when: 确认删除 → 规则数 −1 且该编号 节点数 = 0
   then:
@@ -425,7 +430,7 @@ acceptance:
   raw: 确认删除 → 规则数 −1 且该编号 节点数 = 0
   decision_id: D-19
 - id: A-AD02-04
-  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
   given: 指标来源
   when: 指标 / 细项下拉选项集合 = 已接入数据项集合
   then:
@@ -434,22 +439,98 @@ acceptance:
   raw: 指标 / 细项下拉选项集合 = 已接入数据项集合
   decision_id: D-19
 - id: A-AD02-05
-  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
   given: 编辑回显
-  when: 打开 AL-01 编辑 → 指标回显 CPI 同比
+  when: 打开 AL-01 编辑 → 数据项回显「CPI」
   then:
   - op: assert_text
-    value: 打开 AL-01 编辑 → 指标回显 CPI 同比
-  raw: 打开 AL-01 编辑 → 指标回显 CPI 同比
+    value: 打开 AL-01 编辑 → 数据项回显「CPI」
+  raw: 打开 AL-01 编辑 → 数据项回显「CPI」
   decision_id: D-19
 - id: A-AD02-06
-  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
   given: 字段齐备
   when: 每条规则含 规则类型/触发条件/级别/启用
   then:
   - op: assert_text
     value: 每条规则含 规则类型/触发条件/级别/启用
   raw: 每条规则含 规则类型/触发条件/级别/启用
+  decision_id: D-19
+- id: A-AD02-07
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
+  given: 类型收敛
+  when: 规则类型集合 数 = 3
+  then:
+  - op: count_eq
+    target: 规则类型集合
+    value: 3
+  raw: 规则类型集合 数 = 3
+  decision_id: D-19
+- id: A-AD02-08
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
+  given: 启停开关
+  when: 启用开关 节点数 = 8
+  then:
+  - op: count_eq
+    target: 启用开关
+    value: 8
+  - op: count_eq
+    target: 节点
+    value: 8
+  raw: 启用开关 节点数 = 8
+  decision_id: D-19
+- id: A-AD02-09
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
+  given: 符号反转
+  when: 符号反转规则 数值输入 节点数 = 0
+  then:
+  - op: count_eq
+    target: 数值输入
+    value: 0
+  - op: count_eq
+    target: 节点
+    value: 0
+  raw: 符号反转规则 数值输入 节点数 = 0
+  decision_id: D-19
+- id: A-AD02-10
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
+  given: 日志展开
+  when: 执行日志弹窗 记录数 = 10
+  then:
+  - op: count_eq
+    target: 记录
+    value: 10
+  raw: 执行日志弹窗 记录数 = 10
+  decision_id: D-19
+- id: A-AD02-11
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
+  given: 数据项列
+  when: 数据项表列数 = 7
+  then:
+  - op: count_eq
+    target: 数据项表列
+    value: 7
+  raw: 数据项表列数 = 7
+  decision_id: D-19
+- id: A-AD02-12
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
+  given: 任务列
+  when: 定时任务表列数 = 8
+  then:
+  - op: count_eq
+    target: 定时任务表列
+    value: 8
+  raw: 定时任务表列数 = 8
+  decision_id: D-19
+- id: A-AD02-13
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
+  given: 任务拆分
+  when: 定时任务 数 = 13
+  then:
+  - op: count_eq
+    target: 定时任务
+    value: 13
+  raw: 定时任务 数 = 13
   decision_id: D-19
 - id: A-AD02C-01
   source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
@@ -526,12 +607,12 @@ acceptance:
 - id: A-AD02C-09
   source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
   given: 触发档位
-  when: 触发档位集合 数 = 4
+  when: 触发档位集合 数 = 5
   then:
   - op: count_eq
     target: 触发档位集合
-    value: 4
-  raw: 触发档位集合 数 = 4
+    value: 5
+  raw: 触发档位集合 数 = 5
   decision_id: D-33
 - id: A-AD02C-10
   source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
@@ -583,6 +664,48 @@ acceptance:
   then:
   - op: no_skip
   raw: 无跳过用例
+  decision_id: D-33
+- id: A-AD02C-15
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 5 档区间
+  when: 5档区间项 数 = 5
+  then:
+  - op: count_eq
+    target: 5档区间项
+    value: 5
+  raw: 5档区间项 数 = 5
+  decision_id: D-33
+- id: A-AD02C-16
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 逐项启停
+  when: 启用开关 节点数 = 5
+  then:
+  - op: count_eq
+    target: 启用开关
+    value: 5
+  - op: count_eq
+    target: 节点
+    value: 5
+  raw: 启用开关 节点数 = 5
+  decision_id: D-33
+- id: A-AD02C-17
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 配置表列
+  when: 配置表列数 = 5
+  then:
+  - op: count_eq
+    target: 配置表列
+    value: 5
+  raw: 配置表列数 = 5
+  decision_id: D-33
+- id: A-AD02C-18
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 加权总分
+  when: 总分公式 含「档位分 × 权重」
+  then:
+  - op: text_contains
+    value: 档位分 × 权重
+  raw: 总分公式 含「档位分 × 权重」
   decision_id: D-33
 negative:
 - id: N-AD13-01
@@ -675,7 +798,7 @@ negative:
   raw: DR001/量价背离/税期/高频印证 行 出现数 = 0
   decision_id: D-30
 - id: N-AD02-01
-  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
   given: 指标来源
   when: 自由填写指标 → 抛错
   then:
@@ -684,7 +807,7 @@ negative:
   raw: 自由填写指标 → 抛错
   decision_id: D-19
 - id: N-AD02-02
-  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
   given: 必填校验
   when: 触发条件为空提交 → 拒绝且规则数不变
   then:
@@ -693,13 +816,25 @@ negative:
   raw: 触发条件为空提交 → 拒绝且规则数不变
   decision_id: D-19
 - id: N-AD02-03
-  source: '### 4.4 AD-02 预警规则配置（`#datamgmt`）'
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
   given: 命中隔离
   when: 规则增删前后 `macro_signal` 快照逐字段全等
   then:
   - op: snapshot_equal
   raw: 规则增删前后 `macro_signal` 快照逐字段全等
   decision_id: D-25
+- id: N-AD02-04
+  source: '### 4.4 AD-02 预警规则配置（`#macroadmin`）'
+  given: 列白名单
+  when: 数据来源/因子层级/新增数据项 任一出现即失败
+  then:
+  - op: forbidden_pattern
+    values:
+    - 数据来源
+    - 因子层级
+    - 新增数据项
+  raw: 数据来源/因子层级/新增数据项 任一出现即失败
+  decision_id: D-19
 - id: N-AD02C-01
   source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
   given: 切点校验
@@ -760,13 +895,22 @@ negative:
   - op: snapshot_equal
   raw: 配置写入前后 原始观测序列 快照逐字段全等
   decision_id: D-33
+- id: N-AD02C-07
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 区间校验
+  when: 非 5 项区间提交 → 抛错
+  then:
+  - op: raises
+    exception: ValueError
+  raw: 非 5 项区间提交 → 抛错
+  decision_id: D-33
 observe:
 - object: 数据 DAG
   supplied_by: 待声明
   shape: 采集 → 落库 → 只读展示；上游失败 → 该区空态 + 数据时点，不回落 0 值
 - object: 配置单向
   supplied_by: 待声明
-  shape: 风险分档配置只在 `#datamgmt` 写入，`#micro` 只读消费、不产生信号副作用；配置侧只提供返回值，不执行标尺渲染
+  shape: 风险分档配置只在 `#microadmin` 预警规则 Tab 写入，`#micro` 只读消费、不产生信号副作用；配置侧只提供返回值，不执行标尺渲染
 forbidden:
 - object: 范畴隔离
   supplied_by: 待声明
