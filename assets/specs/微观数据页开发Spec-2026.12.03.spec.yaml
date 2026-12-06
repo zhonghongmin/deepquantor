@@ -1,7 +1,7 @@
 # 由 compile_spec.py 从 Spec MD 确定性编译，非手写真源
 meta:
   spec_source: 微观数据页开发Spec-2026.12.03.md
-  source_md5: acbb102c2d903a3e2b60b83bb17f017a
+  source_md5: c0edd7b9ca6994a31d4f49cc5b44285a
   compiler: compile_spec.py v1.0
   classification: heuristic_v1
 traceability:

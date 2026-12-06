@@ -1,13 +1,13 @@
 # 由 compile_spec.py 从 Spec MD 确定性编译，非手写真源
 meta:
   spec_source: 宏观数据观察页改造Spec-2026.11.28.md
-  source_md5: fa14103fcf78acb71e7ea252811763c9
+  source_md5: 8326bee059348c653fe186422644bd67
   compiler: compile_spec.py v1.0
   classification: heuristic_v1
 traceability:
   tracking_sheet: 宏观数据观察页改造-2026.11.28
-  kou_jing_yuan: 《需求文档》§5.9.3 P10（两区稿）、§5.2.3（修订）、§5.2.4 R-AD-17；《数据策略总文档》§1.2 ④、§1.15、§1.16；布局以《管理端效果图》`#macro` / `#datamgmt`
-    锚点为唯一载体。本 Spec 只做开发拆解与验收，不复制口径；冲突以口径源为准。
+  kou_jing_yuan: 《需求文档》§5.9.3 P10（两区稿）、§5.2.3（修订）、§5.2.4 R-AD-17，§5.9.3 P3「Tab · 风险分档配置」、§5.2.4 R-AD-18；《数据策略总文档》§1.2 ④、§1.15、§1.16、§3.2.3.1
+    综合风险系数；《系统设计总文档》§3.7 风险分档配置契约；《数据库DDL.sql》`task.risk_tier_config`。布局以《管理端效果图》`#macro` / `#datamgmt` 锚点为唯一载体。本 Spec 只做开发拆解与验收，不复制口径；冲突以口径源为准。
   decision_id: []
 gates:
   dev_entry:
@@ -31,6 +31,14 @@ gates:
     item: 本地四份最新资产同步（需求/数据策略/DDL/数据库设计）
     status: 操作项
     consequence: 开工第一步拉取
+  - id: G6
+    item: '`task.risk_tier_config` 表结构齐备且与 DDL 一致；`risk_agg_config` 叠加参数表 DDL 补齐（现设计文档有、DDL 无建表语句）'
+    status: 待核对 / 待补
+    consequence: 缺表时该组断言不臆造落库结果；叠加参数按「先 DDL → 再设计文档 → 最后代码」补
+  - id: G7
+    item: 配置中心持久化通道可用，替换前端注入演示态
+    status: 待交付
+    consequence: 未通仅阻塞持久化断言，不阻塞 CRUD 与切点校验
   stack_lock:
   - layer: 展示
     tech: Node.js + Next.js + Tailwind
@@ -43,11 +51,11 @@ gates:
     landing: 六项验证层数据 + 4 卡辅助指标，官方免费源
   layers:
   - level: 单测
-    requirement: 每条目参数化 + 反例断言；AD-13/14/AD-02 覆盖 §4 全部验收行
+    requirement: 每条目参数化 + 反例断言；AD-13/14/AD-02 覆盖 §4 全部验收行，含 §4.5 AD-02⑤ 配置侧断言
   - level: 契约
-    requirement: 页面字段白名单（无 `regime`/`asset_alloc`/`equity_weight`）；只读隔离反例；规则指标必须来自数据项字典
+    requirement: 页面字段白名单（无 `regime`/`asset_alloc`/`equity_weight`）；只读隔离反例；规则指标必须来自数据项字典；配置字段白名单、切点有序、结论档只读、零写回与序列隔离反例
   - level: 前端
-    requirement: 两区四态、字段白名单、结构断言（section 数 = 2）、规则 Tab 存在、路由键对齐
+    requirement: 两区四态、字段白名单、结构断言（section 数 = 2）、规则 Tab 与风险分档 Tab 存在、路由键对齐；展示侧结构断言归微观表 Spec
   - level: 门禁
     requirement: 提交前 `compile_spec.py check`（编译锁零漂移）+ pytest + ruff + vitest + tsc 全绿，覆盖率 ≥ 80%；门禁红不得提交
   coverage:
@@ -59,13 +67,15 @@ gates:
     enabled: true
     runner: verify/effective_gate.sh
     evidence: .dev-loop/gate_evidence.json
-    min_failed_clauses: 41
+    min_failed_clauses: 61
     import_assert: true
   dod:
-  - G1~G3 文档同步完成并渲染发布。
-  - AD-10/13/14/AD-02 逐条通过 §4 验收行，测试与实现同 PR。
+  - G1~G3 文档同步完成并渲染发布；G6~G7 仅约束 AD-02⑤，缺表时相关断言留空态、不臆造落库结果。
+  - AD-10/13/14/AD-02④/AD-02⑤ 逐条通过 §4 验收行，测试与实现同 PR。
   - '`#macro` 两区齐备，周期判定、周期回溯、预测信号节点数 = 0、配置字段出现数 = 0。'
   - 六项关键数据齐备，走势无补零/填充/外推；预警命中零写回；规则指标来自数据项字典。
+  - AD-02⑤ 配置对象符合字段白名单、多余字段 = 0、切点有序、结论档服务端计算不落库；配置写入前后 `macro_signal` 与原始观测序列快照逐字段全等，仓位字段出现数 = 0。
+  - 两套逻辑不交叉：本 Spec 不出现展示侧条目状态，微观表 Spec 不出现配置侧条目状态。
   - '**编译锁通过**：`compile_spec.py check` 零漂移，spec.yaml 与 §4 断言双向一致。'
   - 全部门禁绿，无跳过用例。
 input_domain:
@@ -88,6 +98,30 @@ input_domain:
 - id: IN-05
   name: 阈值配置
   shape: AL-01~08 阈值参数化，改写与增删无需改代码
+  maps_to: []
+- id: IN-06
+  name: 配置唯一写入口
+  shape: 风险分档配置只由 `#datamgmt` 写入，展示侧写入节点数 = 0
+  maps_to: []
+- id: IN-07
+  name: 配置字段白名单
+  shape: 分档项多余字段 = 0；叠加对象字段限 base / step / trigger / on
+  maps_to: []
+- id: IN-08
+  name: 切点有序
+  shape: 4 个切点按指标值升序，非升序提交 → 抛错（股债性价比反向映射）
+  maps_to: []
+- id: IN-09
+  name: 结论档只读
+  shape: 结论档服务端计算不落库，手工写入 → 抛错
+  maps_to: []
+- id: IN-10
+  name: 综合系数
+  shape: 综合系数 = `base + 触发项数 × step`
+  maps_to: []
+- id: IN-11
+  name: 配置零写回
+  shape: 配置写入前后 `macro_signal` 与原始观测序列快照逐字段全等
   maps_to: []
 acceptance:
 - id: A-AD10-01
@@ -417,6 +451,139 @@ acceptance:
     value: 每条规则含 规则类型/触发条件/级别/启用
   raw: 每条规则含 规则类型/触发条件/级别/启用
   decision_id: D-19
+- id: A-AD02C-01
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 配置项齐备
+  when: 分档配置项 数 = 5
+  then:
+  - op: count_eq
+    target: 分档配置项
+    value: 5
+  raw: 分档配置项 数 = 5
+  decision_id: D-33
+- id: A-AD02C-02
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 字段白名单
+  when: 配置项 多余字段 = 0
+  then:
+  - op: field_whitelist
+  raw: 配置项 多余字段 = 0
+  decision_id: D-33
+- id: A-AD02C-03
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 方向映射
+  when: 股债性价比方向 显示「low」
+  then:
+  - op: text_eq
+    value: low
+  raw: 股债性价比方向 显示「low」
+  decision_id: D-33
+- id: A-AD02C-04
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 单项还原
+  when: 单项还原后 该项切点 与出厂切点逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 单项还原后 该项切点 与出厂切点逐字段全等
+  decision_id: D-33
+- id: A-AD02C-05
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 恢复默认
+  when: 恢复默认后 5 项档位 与出厂档位逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 恢复默认后 5 项档位 与出厂档位逐字段全等
+  decision_id: D-33
+- id: A-AD02C-06
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 编辑落库
+  when: 编辑阈值提交后 配置表写入行数 = 1
+  then:
+  - op: count_eq
+    target: 配置表写入行
+    value: 1
+  raw: 编辑阈值提交后 配置表写入行数 = 1
+  decision_id: D-33
+- id: A-AD02C-07
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 参数字段齐备
+  when: 叠加参数项 数 = 4
+  then:
+  - op: count_eq
+    target: 叠加参数项
+    value: 4
+  raw: 叠加参数项 数 = 4
+  decision_id: D-33
+- id: A-AD02C-08
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 综合系数
+  when: 综合系数 = `base + 触发项数 × step`
+  then:
+  - op: assert_text
+    value: 综合系数 = `base + 触发项数 × step`
+  raw: 综合系数 = `base + 触发项数 × step`
+  decision_id: D-33
+- id: A-AD02C-09
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 触发档位
+  when: 触发档位集合 数 = 4
+  then:
+  - op: count_eq
+    target: 触发档位集合
+    value: 4
+  raw: 触发档位集合 数 = 4
+  decision_id: D-33
+- id: A-AD02C-10
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 叠加停用
+  when: 叠加停用后 系数节点数 = 0
+  then:
+  - op: count_eq
+    target: 系数
+    value: 0
+  - op: count_eq
+    target: 系数节点
+    value: 0
+  raw: 叠加停用后 系数节点数 = 0
+  decision_id: D-33
+- id: A-AD02C-11
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 持久化
+  when: 重启服务后 配置值 与写入值逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 重启服务后 配置值 与写入值逐字段全等
+  decision_id: D-33
+- id: A-AD02C-12
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 审计留痕
+  when: 每次配置写入 审计记录 出现数 ≥ 1
+  then:
+  - op: occurrence_at_least
+    value: 1
+  - op: occurrence_at_least
+    target: 审计记录
+    value: 1
+  raw: 每次配置写入 审计记录 出现数 ≥ 1
+  decision_id: D-33
+- id: A-AD02C-13
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 禁用项隔离
+  when: 禁用项 触发项数 = 0
+  then:
+  - op: count_eq
+    target: 触发项
+    value: 0
+  raw: 禁用项 触发项数 = 0
+  decision_id: D-33
+- id: A-AD02C-14
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 无跳过
+  when: 无跳过用例
+  then:
+  - op: no_skip
+  raw: 无跳过用例
+  decision_id: D-33
 negative:
 - id: N-AD13-01
   source: '### 4.2 AD-13 数据支撑区'
@@ -533,10 +700,73 @@ negative:
   - op: snapshot_equal
   raw: 规则增删前后 `macro_signal` 快照逐字段全等
   decision_id: D-25
+- id: N-AD02C-01
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 切点校验
+  when: 传入非升序切点提交 → 抛错
+  then:
+  - op: raises
+    exception: ValueError
+  raw: 传入非升序切点提交 → 抛错
+  decision_id: D-33
+- id: N-AD02C-02
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 结论档只读
+  when: 手工写结论档 → 抛错
+  then:
+  - op: raises
+    exception: ValueError
+  raw: 手工写结论档 → 抛错
+  decision_id: D-33
+- id: N-AD02C-03
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 配置隔离
+  when: 配置写入后 仓位/目标占比 任一出现即失败
+  then:
+  - op: forbidden_pattern
+    values:
+    - 仓位
+    - 目标占比
+  raw: 配置写入后 仓位/目标占比 任一出现即失败
+  decision_id: D-33
+- id: N-AD02C-04
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 只读展示
+  when: 叠加参数只调整提示强度，仓位字段 出现数 = 0
+  then:
+  - op: count_eq
+    target: 出现
+    value: 0
+  - op: occurrence_eq
+    value: 0
+  - op: occurrence_eq
+    target: 叠加参数只调整提示强度，仓位字段
+    value: 0
+  raw: 叠加参数只调整提示强度，仓位字段 出现数 = 0
+  decision_id: D-33
+- id: N-AD02C-05
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 零写回
+  when: 配置写入前后 `macro_signal` 快照逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 配置写入前后 `macro_signal` 快照逐字段全等
+  decision_id: D-33
+- id: N-AD02C-06
+  source: '### 4.5 AD-02 风险分档配置（配置侧 ⑤ · D-33）'
+  given: 序列隔离
+  when: 配置写入前后 原始观测序列 快照逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 配置写入前后 原始观测序列 快照逐字段全等
+  decision_id: D-33
 observe:
 - object: 数据 DAG
   supplied_by: 待声明
   shape: 采集 → 落库 → 只读展示；上游失败 → 该区空态 + 数据时点，不回落 0 值
+- object: 配置单向
+  supplied_by: 待声明
+  shape: 风险分档配置只在 `#datamgmt` 写入，`#micro` 只读消费、不产生信号副作用；配置侧只提供返回值，不执行标尺渲染
 forbidden:
 - object: 范畴隔离
   supplied_by: 待声明
@@ -547,6 +777,9 @@ forbidden:
 - object: 跨页隔离
   supplied_by: 待声明
   shape: '`#advice` 的周期与配置产出不受本页改造影响'
+- object: 两套逻辑隔离
+  supplied_by: 待声明
+  shape: AD-02④ 管命中规则、AD-02⑤ 管分档阈值与叠加参数，互不混验收；⑤的展示侧状态归微观表，两侧互不登记条目
 state:
   runtime: .dev-loop/state.json
   sheet: 宏观数据观察页改造-2026.11.28

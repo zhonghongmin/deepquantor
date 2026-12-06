@@ -1,6 +1,6 @@
 {
   "_说明": "项目资产清单：本目录为跨 harness 可移植资产真值（已排除密钥目录 .agent-credentials 与所有私钥本体）。md5 用于校验资产完整性。harness 项目指令不在本目录，统一放仓库 harness-init/。",
-  "资产数": 30,
+  "资产数": 27,
   "files": {
     "dq-skills-backup.zip": {
       "md5": "ea465817c2ef1c5ede90fc40361292a3",
@@ -43,8 +43,8 @@
       "cloud_key": "路演PPT.pptx"
     },
     "量化选股系统·决策登记.md": {
-      "md5": "0b30c63b40d22e846fb5bdf80acd4a10",
-      "size": 14074,
+      "md5": "24b7eb9928c26014d3b0c42e7e5cfb2b",
+      "size": 14374,
       "cloud_key": "量化选股系统·决策登记.md"
     },
     "量化选股系统·数据库DDL.sql": {
@@ -98,22 +98,22 @@
       "cloud_key": "specs/M1因子实验室开发Spec-2026.12.01.spec.yaml"
     },
     "specs/宏观数据观察页改造Spec-2026.11.28.md": {
-      "md5": "fa14103fcf78acb71e7ea252811763c9",
-      "size": 13296,
+      "md5": "8326bee059348c653fe186422644bd67",
+      "size": 18978,
       "cloud_key": "specs/宏观数据观察页改造Spec-2026.11.28.md"
     },
     "specs/宏观数据观察页改造Spec-2026.11.28.spec.yaml": {
-      "md5": "6d993d5d448584fd96bdfd76b751878a",
-      "size": 19668,
+      "md5": "15d345faa6ef430eba4264327ec46fa9",
+      "size": 28320,
       "cloud_key": "specs/宏观数据观察页改造Spec-2026.11.28.spec.yaml"
     },
     "specs/微观数据页开发Spec-2026.12.03.md": {
-      "md5": "acbb102c2d903a3e2b60b83bb17f017a",
-      "size": 12681,
+      "md5": "c0edd7b9ca6994a31d4f49cc5b44285a",
+      "size": 12687,
       "cloud_key": "specs/微观数据页开发Spec-2026.12.03.md"
     },
     "specs/微观数据页开发Spec-2026.12.03.spec.yaml": {
-      "md5": "300999b7525778986d4642502da609e2",
+      "md5": "2c8e83c4d4c062149cf1a5ecac362b8a",
       "size": 17532,
       "cloud_key": "specs/微观数据页开发Spec-2026.12.03.spec.yaml"
     },
@@ -123,34 +123,19 @@
       "cloud_key": "tracking/M1因子实验室开发-2026.12.01.md"
     },
     "tracking/全量需求跟踪-2026.11.19.md": {
-      "md5": "c4a9c52b84e9933a463fdff3d533a0e3",
-      "size": 17491,
+      "md5": "61b4df1929090f630f825b8f966f0900",
+      "size": 16917,
       "cloud_key": "tracking/全量需求跟踪-2026.11.19.md"
     },
     "tracking/宏观数据观察页改造-2026.11.28.md": {
-      "md5": "dff657dc0f42d7392384168c50487ff4",
-      "size": 6032,
+      "md5": "358e97d3114a4bf32d072cc05c985a52",
+      "size": 7732,
       "cloud_key": "tracking/宏观数据观察页改造-2026.11.28.md"
     },
     "tracking/微观数据页开发-2026.12.03.md": {
-      "md5": "74687a87764e7d528f660530f2c4511b",
-      "size": 9379,
+      "md5": "d2494a8725a4e36f3e54f5317c6c7095",
+      "size": 9404,
       "cloud_key": "tracking/微观数据页开发-2026.12.03.md"
-    },
-    "tracking/风险分档配置开发-2026.12.06.md": {
-      "md5": "5756ad2fbd2961227740baff6ea39c14",
-      "size": 4240,
-      "cloud_key": "tracking/风险分档配置开发-2026.12.06.md"
-    },
-    "specs/风险分档配置开发Spec-2026.12.06.md": {
-      "md5": "5f0563d0cf10e161a83f6191602da29c",
-      "size": 11911,
-      "cloud_key": "specs/风险分档配置开发Spec-2026.12.06.md"
-    },
-    "specs/风险分档配置开发Spec-2026.12.06.spec.yaml": {
-      "md5": "5a4a1153a65ba373a82f78ec32cd9431",
-      "size": 11525,
-      "cloud_key": "specs/风险分档配置开发Spec-2026.12.06.spec.yaml"
     }
   }
 }
