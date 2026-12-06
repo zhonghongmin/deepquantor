@@ -4,7 +4,7 @@ import { getPool, probe } from "./db";
  * P11 微观数据页数据供给（MI-07 · §3.2.3 唯一口径）：只读展示层。
  *
  * 契约常量单一定义处（与 Python 侧 dq/data/fetch_micro_real.py MICRO_CODES 对齐，
- * 变更须两侧同步）：四类观测 key = buffett / fin_lev / deal_lev / erp，
+ * 变更须两侧同步）：五类观测 key = buffett / fin_lev / deal_lev / erp / crowd_conc，
  * 每类主值 + 分量的 indicator_code 白名单集中于此，避免双写漂移。
  *
  * 只读纪律（D-25 / 只读铁律）：本服务对 market.macro_indicator 仅 SELECT，
@@ -13,7 +13,7 @@ import { getPool, probe } from "./db";
  * 缺数日期数值位 null 不补零、不外推（A-MI07-04 / N-MI07-01）。
  */
 
-/** 四类观测定义：key → (名称, 单位, 主值码, 分量码)。与 Python MICRO_CODES 白名单一致。 */
+/** 五类观测定义：key → (名称, 单位, 主值码, 分量码)。与 Python MICRO_CODES 白名单一致。 */
 export const MICRO_SERIES_DEF = [
   {
     key: "buffett",
@@ -43,13 +43,29 @@ export const MICRO_SERIES_DEF = [
     mainCode: "ERP_SPREAD",
     componentCodes: ["EARN_YIELD", "BOND10Y_YIELD"],
   },
+  {
+    key: "crowd_conc",
+    name: "全市场拥挤度（成交集中度）",
+    unit: "%",
+    mainCode: "CROWD_CONC",
+    componentCodes: ["TOPN_AMOUNT", "ALL_AMOUNT"],
+  },
 ] as const;
 
-/** 全部涉及的 indicator_code 白名单（SQL IN 列表，集中定义）。 */
+/** 全部涉及的 indicator_code 白名单（SQL IN 列表，集中定义；含第五类拥挤度主值/分量）。 */
 export const MICRO_CODES_ALL: string[] = MICRO_SERIES_DEF.flatMap((s) => [
   s.mainCode,
   ...s.componentCodes,
 ]);
+
+/** Top-N 行业成交额默认 N（A-AD12-14：默认 5 可配；申万一级行业数上限 31）。 */
+export const MICRO_TOP_N_DEFAULT = 5;
+
+/** 入参归一化：非法值一律回退默认 5，不进入 SQL（纯展示参数）。 */
+export function normalizeTopN(value: unknown): number {
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : MICRO_TOP_N_DEFAULT;
+}
 
 /** 近 1 年窗口的观测点（缺数日期数值位 null，不补零）。 */
 export interface MicroPoint {
@@ -71,12 +87,14 @@ export interface MicroSeries {
   points: MicroPoint[];
 }
 
-/** /api/micro/observations 响应 data 结构。 */
+/** /api/micro/observations 响应 data 结构（根字段白名单固定，新增 top_n 不改 series/point 字段）。 */
 export interface MicroObservations {
   available: boolean;
-  reason?: string;
+  reason: string | null;
   /** 近 1 年窗口起点（YYYY-MM-DD，请求日往前 1 个自然年，数据驱动不硬编码点数）。 */
   window_start: string;
+  /** Top-N 行业数（可配，默认 5；A-AD12-14）。 */
+  top_n: number;
   series: MicroSeries[];
 }
 
@@ -92,18 +110,20 @@ function defaultWindowStart(today: Date): string {
 export async function getMicroObservations(
   windowStart?: string,
   today: Date = new Date(),
+  topN: unknown = MICRO_TOP_N_DEFAULT,
 ): Promise<MicroObservations> {
   const win = windowStart ?? defaultWindowStart(today);
+  const n = normalizeTopN(topN);
   const p = await probe();
   if (!p.available) {
-    return { available: false, reason: p.reason, window_start: win, series: [] };
+    return { available: false, reason: p.reason ?? "数据源不可用", window_start: win, top_n: n, series: [] };
   }
   const db = getPool()!;
   const codes = MICRO_CODES_ALL.map((c) => `'${c}'`).join(",");
   const res = await db.query(
     `SELECT indicator_code, period, val FROM market.macro_indicator
       WHERE freq = 'D' AND indicator_code IN (${codes}) AND period >= $1
-      ORDER BY indicator_code, period`,
+      ORDER BY indicator_code, period ASC`,
     [win],
   );
 
@@ -130,11 +150,11 @@ export async function getMicroObservations(
     let dataAsOf: string | null = null;
     const mainMap = maps[0];
     if (mainMap.size > 0) {
-      const ks = [...mainMap.keys()];
+      const ks = [...mainMap.keys()].sort();
       dataAsOf = ks[ks.length - 1];
     } else {
       for (const m of maps.slice(1)) {
-        const ks = [...m.keys()];
+        const ks = [...m.keys()].sort();
         if (ks.length) {
           const latest = ks[ks.length - 1];
           if (dataAsOf == null || latest > dataAsOf) dataAsOf = latest;
@@ -175,5 +195,5 @@ export async function getMicroObservations(
     };
   });
 
-  return { available: true, window_start: win, series };
+  return { available: true, reason: null, window_start: win, top_n: n, series };
 }

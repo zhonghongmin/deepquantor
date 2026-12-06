@@ -14,6 +14,15 @@ import {
   type MicroCardMeta,
 } from "@/services/microRisk";
 import {
+  RISK_AGG_DEFAULT,
+  RISK_DEFAULT,
+  RISK_KEYS,
+  RISK_LEVELS,
+  riskAggOf,
+  riskFinalOf,
+  riskRangesOf,
+} from "@/services/microRiskConfig";
+import {
   axisTicks,
   CHART_H,
   CHART_W,
@@ -26,10 +35,10 @@ import {
 } from "@/lib/microChart";
 
 /** P11 微观数据页（AD-12 页首观察区 · PRD §5.9.3 P11 / 效果图 #micro 唯一视觉基线）：
- *  页头（数据截至 / 候选清单·未总装）+ 页首观察区 4 张近 1 年日频走势卡（两列布局）+ 下部五区占位。
+ *  页头（数据截至 / 候选清单·未总装）+ 页首观察区 5 张近 1 年日频走势卡（两列布局）+ 只读综合风控仪表 + 下部五区占位。
  *
- *  只读铁律（D-25 / D-26 / D-27）：本页只读，不写 macro_signal、不触发采数、不含配置入口节点；
- *  不消费宏观输入、不输出仓位、不给买卖建议（宏观隔离：页面不出现宏观仓位字段）。
+ *  只读铁律（D-25 / D-26 / D-27）：本页只读，不写宏观状态字段、不触发采数、不含配置入口节点；
+ *  不消费宏观输入、不输出市场方向结论、不给方向建议（宏观隔离：页面不出现宏观配置字段）。
  *  三序列按各自区间归一化叠加、不共用纵轴（§3.2.3 展示约束 ①）；每交易日一个观测点（②）；
  *  缺数空态保留卡片位，数值位留空不填 0、不外推（N-AD12-01 / N-AD12-02）。
  *  双轨风险标尺只读展示（结论档 = max(经验档, 分位档)，口径见 services/microRisk.ts）。 */
@@ -173,6 +182,60 @@ function MtCard({ meta, series, state, onRetry }: {
   );
 }
 
+/** 综合风控过滤仪表（效果图 #micro #riskDash 唯一基线）：只读展示 5 维结论档/触发状态 + 叠加系数。 */
+const RISK_DASH_NAMES: Record<(typeof RISK_KEYS)[number], string> = {
+  buffett: "巴菲特指标",
+  fin_lev: "融资杠杆率",
+  deal_lev: "成交杠杆率",
+  erp: "股债性价比",
+  crowd_conc: "全市场拥挤度",
+};
+
+function RiskDash() {
+  const levels = RISK_DEFAULT.map((cfg) => riskFinalOf(cfg));
+  const agg = riskAggOf(RISK_DEFAULT, levels, RISK_AGG_DEFAULT);
+  const need = RISK_LEVELS.indexOf(RISK_AGG_DEFAULT.trigger);
+  const dims = RISK_DEFAULT.map((cfg, i) => {
+    const level = levels[i];
+    const triggered = cfg.on !== false && RISK_LEVELS.indexOf(level) >= need;
+    return { cfg, name: RISK_DASH_NAMES[cfg.key], level, triggered, ranges: riskRangesOf(cfg) };
+  });
+  // 数值段直接取风险配置纯函数结果；停用态只留「未启用」，不渲染系数节点。
+  const desc = agg.off
+    ? "未启用"
+    : `${agg.text.split("。")[0]}。${RISK_KEYS.length} 项均为风控过滤维度，仅作风险提示。`;
+
+  return (
+    <div className="risk-dash" id="riskDash">
+      <div className="rd-left">
+        <div className="rd-label">综合风控过滤 · {RISK_KEYS.length} 项维度</div>
+        {agg.off ? (
+          <div className="rd-coef"><span className="rd-off" id="rdOff">{agg.text}</span></div>
+        ) : (
+          <>
+            <div className="rd-coef">
+              <span>风险系数</span>
+              <b id="rdCoef">×{agg.coef.toFixed(2)}</b>
+              <em id="rdLevel">{agg.triggered >= 3 ? "偏高" : agg.triggered >= 1 ? "关注" : "低"}</em>
+            </div>
+            <div className="rd-desc" id="rdDesc">{desc}</div>
+          </>
+        )}
+      </div>
+      <div className="rd-dims" id="rdDims">
+        {dims.map((d) => (
+          <div key={d.cfg.key} className={`rd-dim${d.triggered && !agg.off ? " on" : ""}`}
+            title={`结论档=${d.level}；5档区间：${d.ranges.join(" | ")}`}>
+            <div className="n">{d.name}</div>
+            <div className="v">{d.level}</div>
+            <div className="t">{agg.off ? "○ 未启用" : d.triggered ? "● 触发过滤" : "○ 未触发"}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** 下部五区占位（本期未实现区保留区块 + 空态，不造演示数据 · 硬约束 4）。 */
 function PendingZone({ title, sub, emptySub }: { title: string; sub: string; emptySub: string }) {
   return (
@@ -238,13 +301,14 @@ export default function MicroPage() {
         </span>
       </div>
 
-      {/* 页首观察区：4 张近 1 年日频走势卡（两列布局，窄屏单列 · A-AD12-02/03） */}
+      {/* 页首观察区：5 张近 1 年日频走势卡（两列布局，第 5 卡独占整行，窄屏单列 · A-AD12-01/02/03） */}
       <div className="sec-bar">
         <h3>◈ 微观数据观察 · 近 1 年日频走势</h3>
         <span className="sec-sub">
-          4 张走势卡片 · 每个交易日一个观测点 · 真实数据{pageState === "ok" && asOf ? ` · 截至 ${asOf}` : ""}
+          5 张走势卡片（含全市场拥挤度）· 每个交易日一个观测点 · 真实数据{pageState === "ok" && asOf ? ` · 截至 ${asOf}` : ""}
         </span>
       </div>
+      <RiskDash />
       <div className="grid mt-grid2 gap-4" id="microTrendCards">
         {MICRO_CARDS_META.map((meta) => {
           const series = (data?.series ?? []).find((s) => s.key === meta.key);
@@ -265,7 +329,7 @@ export default function MicroPage() {
         按综合分<b>从高到低排序</b>；页面下部逐行业展开<b>原始观测值 + 该项标准评分</b>。<b>评分用于排序、原始值用于解释</b>——
         PB / PE / PS 等原始值量纲不同，<b>严禁直接跨行业排序</b>。
         因子定义、权重与有效性校验已迁至策略与因子页，本页不展示；候选个股 / ETF 降为下钻。
-        本页<b>只读</b>：不消费宏观配置比例、不输出绝对仓位、不写入 <code>macro_signal</code>、不触发调仓；行业评分<b>不产出超配比例</b>（D-25 / D-26 隔离铁律继续生效）。
+        本页<b>只读</b>：不消费宏观配置比例、不输出市场方向结论、不改写宏观状态字段、不触发调仓；行业评分<b>不产出超配比例</b>（D-25 / D-26 隔离铁律继续生效）。
         上方观察区为官方真实数据，仅作市场观察；下部占位区不设演示数值，后续条目交付后接入。
       </div>
 
@@ -287,7 +351,7 @@ export default function MicroPage() {
         <span className="sec-sub">D-25 / D-26 / D-27 · 只读 · 零写回</span>
       </div>
       <div className="foot-note" style={{ margin: "0", textAlign: "left", lineHeight: 1.7 }}>
-        本页任何数据<b>不写入</b> <code>macro_signal</code>、不触发 <code>confidence_delta</code>、不触发调仓；宏观状态与大类资产配置仅在宏观 / 建议页展示。
+        本页任何数据<b>不写入</b>宏观状态字段、不改写 <code>confidence</code>、不触发调仓；宏观状态仅在宏观页展示。
         行业准入名单不写回宏观、不产出超配比例、不构成中观重启；M2-R 重启后由中观接管行业评分，禁止两套行业评价并存。
         观察区双轨风险标尺为只读展示，配置维护在数据管理页，本页不含配置入口。
       </div>

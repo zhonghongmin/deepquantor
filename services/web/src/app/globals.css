@@ -511,9 +511,38 @@ select, input[type="text"] {
 .mt-tip .r span { color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
 .mt-tip .r i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .mt-tip .r b { color: var(--text); font-variant-numeric: tabular-nums; }
-
+/* 第 5 卡（全市场拥挤度）独占整行：2 列布局下 2+2+1（A-AD12-02） */
+.mt-grid2 .mt-card:last-child { grid-column: 1/-1; }
+/* 综合风控过滤仪表（只读 · #micro #riskDash）：5 维结论档 + 触发状态 + 叠加系数 */
+.risk-dash { display: flex; gap: 18px; align-items: center; padding: 14px 18px; margin-bottom: 16px;
+  border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(115deg, #ffffff, #fff7f3); }
+.rd-left { flex: 0 0 320px; min-width: 0; }
+.rd-label { font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: .4px; }
+.rd-coef { display: flex; align-items: baseline; gap: 9px; margin: 5px 0 4px; }
+.rd-coef span { font-size: 12px; color: var(--text); font-weight: 600; }
+.rd-coef b { font-size: 30px; line-height: 1; color: #d9483b; font-variant-numeric: tabular-nums; }
+.rd-coef em { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 5px;
+  background: #fdeceb; color: #d9483b; }
+.rd-coef .rd-off { font-size: 14px; color: #8a97a6; background: #eef1f5; padding: 3px 10px; border-radius: 5px; }
+.rd-desc { font-size: 10px; color: var(--muted2); line-height: 1.55; }
+.rd-dims { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+.rd-dim { padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; min-width: 0; }
+.rd-dim.on { border-color: #e8843c; background: #fff8f2; box-shadow: inset 0 2px 0 #e8843c; }
+.rd-dim .n { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rd-dim .v { font-size: 14px; font-weight: 700; margin-top: 4px; }
+.rd-dim:not(.on) .v { color: var(--green); }
+.rd-dim.on .v { color: #d9483b; }
+.rd-dim .t { font-size: 9px; color: var(--muted2); margin-top: 2px; }
+.rd-dim.on .t { color: #b46800; font-weight: 600; }
+@media (max-width: 1100px) {
+  .risk-dash { flex-direction: column; align-items: stretch; gap: 12px; }
+  .rd-left { flex: 0 0 auto; }
+  .rd-dims { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 900px) {
   .mt-grid2 { grid-template-columns: 1fr; } /* A-AD12-03：窄屏回退单列且卡片不重叠 */
+  .rd-dims { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rd-dims .rd-dim:last-child { grid-column: 1/-1; } /* A-RISK-06：第 5 维跨列 */
 }
 @media (max-width: 560px) {
   .mt-now .v { font-size: 22px; }
@@ -521,6 +550,10 @@ select, input[type="text"] {
   .mt-chart, .mt-grid2 .mt-chart { height: 130px; }
   .mt-lg { font-size: 10.5px; }
   .mt-grid2 .mt-lg { min-width: 100%; }
+  .risk-dash { padding: 12px; gap: 10px; }
+  .rd-dims { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .rd-dim { padding: 8px 9px; }
+  .rd-dim .n { font-size: 10px; }
 }
 
 /* ② 命中日志（效果图 #macro JS 2141–2153 · .al-item.hit / .al-tag.warn）

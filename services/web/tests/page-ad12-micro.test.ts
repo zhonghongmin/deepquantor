@@ -123,16 +123,20 @@ describe("data_as_of 语义（决议：主值序列最新期）", () => {
 });
 
 // ─────────────────────────────────────────────────────────────
-// A-AD12-01~03：四卡、两列布局、窄屏单列
+// A-AD12-01~03：五卡、两列布局、窄屏单列
 // ─────────────────────────────────────────────────────────────
-describe("A-AD12-01~03 四卡布局", () => {
-  it("A-AD12-01 观察区走势卡出现数 = 4（卡片元数据 4 项，页面按元数据逐卡渲染）", () => {
+describe("A-AD12-01~03 五卡布局", () => {
+  it("A-AD12-01 观察区走势卡出现数 = 5（卡片元数据 5 项，含全市场拥挤度卡）", () => {
     // @spec A-AD12-01
-    expect(risk.MICRO_CARDS_META).toHaveLength(4);
-    expect(risk.MICRO_CARDS_META.map((c) => c.key)).toEqual(["buffett", "fin_lev", "deal_lev", "erp"]);
+    expect(risk.MICRO_CARDS_META).toHaveLength(5);
+    expect(risk.MICRO_CARDS_META.map((c) => c.key)).toEqual([
+      "buffett", "fin_lev", "deal_lev", "erp", "crowd_conc",
+    ]);
     for (const c of risk.MICRO_CARDS_META) expect(c.series).toHaveLength(3); // 主值 + 2 分量
+    const crowd = risk.MICRO_CARDS_META.find((c) => c.key === "crowd_conc")!;
+    expect(crowd.series.slice(1).map((s) => s.compCode)).toEqual(["TOPN_AMOUNT", "ALL_AMOUNT"]);
     const s = pageSrc();
-    expect(s).toContain("MICRO_CARDS_META.map((meta)"); // 4 张卡由同一 map 生成
+    expect(s).toContain("MICRO_CARDS_META.map((meta)"); // 5 张卡由同一 map 生成
     expect(s).toContain('id="microTrendCards"');
   });
 
@@ -154,7 +158,7 @@ describe("A-AD12-01~03 四卡布局", () => {
 // A-AD12-04~05：243±2 点、每交易日一个点（供给 mock 驱动）
 // ─────────────────────────────────────────────────────────────
 describe("A-AD12-04/05 近 1 年日频点数", () => {
-  it("243 个交易日 mock → 四类各 243 点，日期唯一升序（容差 ±2：241~245 逐一验证）", async () => {
+  it("243 个交易日 mock → 五类各 243 点（含拥挤度），日期唯一升序（容差 ±2：241~245 逐一验证）", async () => {
     // @spec A-AD12-04
     for (const n of [241, 242, 243, 244, 245]) {
       const days = tradingDays(n, "2026-12-02");
@@ -163,13 +167,17 @@ describe("A-AD12-04/05 近 1 年日频点数", () => {
           .flatMap((s) => [s.mainCode, ...s.componentCodes])
           .flatMap((c) => days.map((d) => row(c, d, 1.0)));
       const data = await micro.getMicroObservations(WIN, TODAY);
-      expect(data.series).toHaveLength(4);
+      expect(data.series).toHaveLength(5);
+      expect(data.series.map((s) => s.key)).toEqual([
+        "buffett", "fin_lev", "deal_lev", "erp", "crowd_conc",
+      ]);
       for (const s of data.series) {
         expect(s.points).toHaveLength(n);
         const dates = s.points.map((p) => p.date);
         expect(new Set(dates).size).toBe(n); // 每交易日恰一个点
         expect(dates).toEqual([...dates].sort());
       }
+      expect(data.series.find((s) => s.key === "crowd_conc")!.points).toHaveLength(n);
     }
   });
 
@@ -262,13 +270,14 @@ describe("A-AD12-08~10 卡片口径文案", () => {
 // A-AD12-11~12 + A-RISK-01：双轨风险标尺（纯函数参数化 + 反例）
 // ─────────────────────────────────────────────────────────────
 describe("双轨风险标尺（A-AD12-11/12 · A-RISK-01）", () => {
-  it("A-RISK-01 §3.2.3 双轨表当前值 → 结论档与 risk_tier.level 逐字相等（中/极高/极高/低）", () => {
-    // @spec A-RISK-01（§3.2.3 双轨表：巴菲特 69.56/融资 2.45/成交 10.35/股债 4.63）
+  it("A-RISK-01 §3.2.3 双轨表当前值 → 结论档与 risk_tier.level 逐字相等（中/极高/极高/低/高）", () => {
+    // @spec A-RISK-01（§3.2.3 双轨表：巴菲特 69.56/融资 2.45/成交 10.35/股债 4.63/拥挤度 57.4）
     const cases: [string, number, string][] = [
       ["buffett", 69.56, "中"],
       ["fin_lev", 2.45, "极高"],
       ["deal_lev", 10.35, "极高"],
       ["erp", 4.63, "低"],
+      ["crowd_conc", 57.4, "高"],
     ];
     for (const [key, v, level] of cases) {
       const t = risk.riskTierOf(key as never, v);
@@ -299,6 +308,11 @@ describe("双轨风险标尺（A-AD12-11/12 · A-RISK-01）", () => {
     expect(risk.expTierIndex(risk.MICRO_RISK_DEF.erp, 3.5)).toBe(2);
     expect(risk.expTierIndex(risk.MICRO_RISK_DEF.erp, 2)).toBe(3);
     expect(risk.expTierIndex(risk.MICRO_RISK_DEF.erp, 1.99)).toBe(4);
+    // crowd_conc 近 1 年分位切点 P20/P40/P60/P80（切点属更高档）
+    expect(risk.expTierIndex(risk.MICRO_RISK_DEF.crowd_conc, 50.56)).toBe(0);
+    expect(risk.expTierIndex(risk.MICRO_RISK_DEF.crowd_conc, 50.57)).toBe(1);
+    expect(risk.expTierIndex(risk.MICRO_RISK_DEF.crowd_conc, 56.32)).toBe(3);
+    expect(risk.expTierIndex(risk.MICRO_RISK_DEF.crowd_conc, 60.18)).toBe(4);
   });
 
   it("反例：结论档取更保守者（经验档高于分位档 → 经验档；分位档更高 → 分位档）", () => {
@@ -314,7 +328,7 @@ describe("双轨风险标尺（A-AD12-11/12 · A-RISK-01）", () => {
 
   it("A-AD12-11 每卡 5 段色条且恰 1 段高亮（= 结论档位）", () => {
     // @spec A-AD12-11
-    for (const key of ["buffett", "fin_lev", "deal_lev", "erp"] as const) {
+    for (const key of ["buffett", "fin_lev", "deal_lev", "erp", "crowd_conc"] as const) {
       const t = risk.riskTierOf(key, 69.56);
       const segs = risk.riskSegments(t);
       expect(segs).toHaveLength(5);
@@ -390,11 +404,11 @@ describe("A-AD12-13 四态结构（源级）", () => {
     expect(s).toContain("无权限");
   });
 
-  it("缺数空态保留卡片位且数值位为空（N-AD12-01：4 卡恒渲染，值区在 ok 态内）", () => {
+  it("缺数空态保留卡片位且数值位为空（N-AD12-01：5 卡恒渲染，值区在 ok 态内）", () => {
     // @spec N-AD12-01
     const s = pageSrc();
     expect(s).toContain('cardState = "empty"'); // !available → 空态
-    expect(s).toContain("MICRO_CARDS_META.map((meta)"); // 卡片位恒保留（4 张恒渲染）
+    expect(s).toContain("MICRO_CARDS_META.map((meta)"); // 卡片位恒保留（5 张恒渲染）
     // 数值区（mt-now 等）整体位于 state === "ok" 条件内：空态卡不渲染数值
     const iOk = s.indexOf('state === "ok" && lastMain != null && tier &&');
     const iMtNow = s.indexOf('className="mt-now"');

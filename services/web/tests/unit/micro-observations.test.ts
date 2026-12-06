@@ -2,7 +2,7 @@
  * MI-07 微观观测供给 API 单测（只读层，mock pg 不触真实 DB）。
  *
  * 断言口径：
- *  - A-MI07-01/02：四类观测、字段白名单（key/main/components 字段名与契约一致）
+ *  - A-MI07-01/02：五类观测（含 crowd_conc）、字段白名单（key/main/components 字段名与契约一致）
  *  - A-MI07-03：data_as_of 存在且取自落库数据，绝不等于 now()
  *  - A-MI07-04：degraded_dims 语义（缺数维度如实说明，不补零）
  *  - N-MI07-01：缺序列 → available=false + 空态说明，而非裸空数组
@@ -75,7 +75,7 @@ describe("getMicroObservations", () => {
     expect(calls[0].params).toEqual(["2025-12-03"]);
   });
 
-  it("四类观测齐全，key 与字段白名单与契约一致（A-MI07-02）", async () => {
+  it("五类观测齐全，key 与字段白名单与契约一致（A-MI07-02）", async () => {
     state.handler = (sql) => {
       if (!/macro_indicator/.test(sql)) return [];
       const codes = micro.MICRO_SERIES_DEF.flatMap((s) => [s.mainCode, ...s.componentCodes]);
@@ -83,7 +83,7 @@ describe("getMicroObservations", () => {
     };
     const data = await micro.getMicroObservations("2025-12-03", TODAY);
     expect(data.available).toBe(true);
-    expect(data.series.map((s) => s.key)).toEqual(["buffett", "fin_lev", "deal_lev", "erp"]);
+    expect(data.series.map((s) => s.key)).toEqual(["buffett", "fin_lev", "deal_lev", "erp", "crowd_conc"]);
     for (const s of data.series) {
       const def = micro.MICRO_SERIES_DEF.find((d) => d.key === s.key)!;
       for (const p of s.points) {
@@ -91,6 +91,9 @@ describe("getMicroObservations", () => {
         expect(Object.keys(p.components).sort()).toEqual([...def.componentCodes].sort());
       }
     }
+    const crowd = data.series.find((s) => s.key === "crowd_conc")!;
+    expect(Object.keys(crowd.points[0].components).sort()).toEqual(["ALL_AMOUNT", "TOPN_AMOUNT"]);
+    expect(crowd.unit).toBe("%");
   });
 
   it("data_as_of 取落库最新期且非 now（A-MI07-03）", async () => {
