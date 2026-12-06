@@ -1,0 +1,320 @@
+# 由 compile_spec.py 从 Spec MD 确定性编译，非手写真源
+meta:
+  spec_source: 风险分档配置开发Spec-2026.12.06.md
+  source_md5: 5f0563d0cf10e161a83f6191602da29c
+  compiler: compile_spec.py v1.0
+  classification: heuristic_v1
+traceability:
+  tracking_sheet: 风险分档配置开发-2026.12.06
+  kou_jing_yuan: 《需求文档》§5.9.3 P3「Tab · 风险分档配置」、§5.2.4 R-AD-18；《系统设计总文档》§3.7 风险分档配置契约、§5.x 配置类写入留审计；《数据策略总文档》§3.2.3.1 综合风险系数；《量化选股系统·数据库DDL.sql》`task.risk_tier_config`。页面锚点以《管理端效果图》`#datamgmt`
+    为唯一载体。本 Spec 只做开发拆解与验收，不复制口径；冲突以口径源为准。
+  decision_id: []
+gates:
+  dev_entry:
+  - id: G1
+    item: 《需求文档》§5.9.3 P3 与 §5.2.4 R-AD-18 分档配置口径合入主文档
+    status: 已合入
+    consequence: 未合入不得开工
+  - id: G2
+    item: 《系统设计总文档》§3.7 契约、《数据策略总文档》§3.2.3.1 与效果图 `#datamgmt` 定稿
+    status: 已定稿
+    consequence: 未定稿不得派工
+  - id: G3
+    item: '`task.risk_tier_config` 表结构齐备且与 DDL 一致'
+    status: 待核对
+    consequence: 缺表或结构不符不得开工
+  - id: G4
+    item: '`risk_agg_config` 叠加参数表 DDL 补齐（现设计文档有、DDL 无建表语句）'
+    status: 待补
+    consequence: 按「先 DDL → 再设计文档 → 最后代码」顺序补，未补不验收叠加参数持久化
+  - id: G5
+    item: 配置中心持久化通道可用，替换前端注入演示态
+    status: 待交付
+    consequence: 未通仅阻塞持久化验收，不阻塞 CRUD 与切点校验
+  stack_lock:
+  - layer: 展示
+    tech: Node.js + Next.js + Tailwind
+    landing: '`#datamgmt` 风险分档配置 Tab'
+  - layer: 存储
+    tech: PostgreSQL 本地单库
+    landing: '`task.risk_tier_config`；`risk_agg_config` 待补 DDL'
+  - layer: 计算
+    tech: Node.js 服务端
+    landing: 结论档 `max(经验档, 分位档)`、综合系数 `base + n×step`
+  - layer: 审计
+    tech: 配置类写入留痕
+    landing: 编辑 / 还原 / 恢复默认均记录
+  layers:
+  - level: 单测
+    requirement: 每条目参数化加反例断言，覆盖 §4 全部验收行
+  - level: 契约
+    requirement: 配置字段白名单、切点有序、结论档只读、零写回与序列隔离反例
+  - level: 集成
+    requirement: CRUD 落库 → 重启复现 → 审计留痕；G5 未通时持久化断言留空态
+  - level: 前端
+    requirement: '`#datamgmt` Tab 结构断言，展示侧结构断言归微观表 Spec'
+  - level: 门禁
+    requirement: 提交前 `compile_spec.py check` 加 pytest 加 ruff 加 tsc 全绿，覆盖率 ≥ 80%；门禁红不得提交
+  coverage:
+    line: 80
+    branch: 80
+    scope: input_domain
+  no_skip: true
+  effective_gate:
+    enabled: true
+    runner: verify/effective_gate.sh
+    evidence: .dev-loop/gate_evidence.json
+    min_failed_clauses: 20
+    import_assert: true
+  dod:
+  - G1~G4 前置处理完毕；G5 未通时持久化断言留空态，不臆造落库结果。
+  - AD-02⑤ 逐条通过 §4 验收行，测试与实现同 PR。
+  - 配置对象符合字段白名单，多余字段 = 0，切点有序，结论档服务端计算不落库。
+  - 配置写入前后 `macro_signal` 与原始观测序列快照逐字段全等，仓位字段出现数 = 0。
+  - 两套逻辑不交叉：本表不出现展示侧条目状态，微观表不出现配置侧条目状态。
+  - '**编译锁通过**：`compile_spec.py check` 零漂移；spec.yaml 与 §4 断言双向一致。'
+  - 全部门禁绿，无跳过用例。
+input_domain:
+- id: IN-01
+  name: 唯一写入口
+  shape: 配置只由 `#datamgmt` 写入，展示侧写入节点数 = 0
+  maps_to: []
+- id: IN-02
+  name: 字段白名单
+  shape: 配置项 多余字段 = 0
+  maps_to: []
+- id: IN-03
+  name: 切点有序
+  shape: 4 个切点按指标值升序，非升序提交 → 抛错
+  maps_to: []
+- id: IN-04
+  name: 结论档只读
+  shape: 结论档服务端计算不落库，手工写入 → 抛错
+  maps_to: []
+- id: IN-05
+  name: 综合系数
+  shape: 综合系数 = `base + 触发项数 × step`
+  maps_to: []
+- id: IN-06
+  name: 零写回
+  shape: 配置写入前后 `macro_signal` 快照逐字段全等
+  maps_to: []
+- id: IN-07
+  name: 序列隔离
+  shape: 配置写入前后原始观测序列 快照逐字段全等
+  maps_to: []
+acceptance:
+- id: A-AD02C-01
+  source: '### 4.1 AD-02 分档阈值配置（配置侧 ⑤）'
+  given: 配置项齐备
+  when: 分档配置项 数 = 5
+  then:
+  - op: count_eq
+    target: 分档配置项
+    value: 5
+  raw: 分档配置项 数 = 5
+  decision_id: D-33
+- id: A-AD02C-02
+  source: '### 4.1 AD-02 分档阈值配置（配置侧 ⑤）'
+  given: 字段白名单
+  when: 配置项 多余字段 = 0
+  then:
+  - op: field_whitelist
+  raw: 配置项 多余字段 = 0
+  decision_id: D-33
+- id: A-AD02C-03
+  source: '### 4.1 AD-02 分档阈值配置（配置侧 ⑤）'
+  given: 方向映射
+  when: 股债性价比方向 显示「low」
+  then:
+  - op: text_eq
+    value: low
+  raw: 股债性价比方向 显示「low」
+  decision_id: D-33
+- id: A-AD02C-04
+  source: '### 4.1 AD-02 分档阈值配置（配置侧 ⑤）'
+  given: 单项还原
+  when: 单项还原后 该项切点 与出厂切点逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 单项还原后 该项切点 与出厂切点逐字段全等
+  decision_id: D-33
+- id: A-AD02C-05
+  source: '### 4.1 AD-02 分档阈值配置（配置侧 ⑤）'
+  given: 恢复默认
+  when: 恢复默认后 5 项档位 与出厂档位逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 恢复默认后 5 项档位 与出厂档位逐字段全等
+  decision_id: D-33
+- id: A-AD02C-06
+  source: '### 4.1 AD-02 分档阈值配置（配置侧 ⑤）'
+  given: 编辑落库
+  when: 编辑阈值提交后 配置表写入行数 = 1
+  then:
+  - op: count_eq
+    target: 配置表写入行
+    value: 1
+  raw: 编辑阈值提交后 配置表写入行数 = 1
+  decision_id: D-33
+- id: A-AD02C-07
+  source: '### 4.2 AD-02 综合风控叠加参数（配置侧 ⑤）'
+  given: 参数字段齐备
+  when: 叠加参数项 数 = 4
+  then:
+  - op: count_eq
+    target: 叠加参数项
+    value: 4
+  raw: 叠加参数项 数 = 4
+  decision_id: D-33
+- id: A-AD02C-08
+  source: '### 4.2 AD-02 综合风控叠加参数（配置侧 ⑤）'
+  given: 综合系数
+  when: 综合系数 = `base + 触发项数 × step`
+  then:
+  - op: assert_text
+    value: 综合系数 = `base + 触发项数 × step`
+  raw: 综合系数 = `base + 触发项数 × step`
+  decision_id: D-33
+- id: A-AD02C-09
+  source: '### 4.2 AD-02 综合风控叠加参数（配置侧 ⑤）'
+  given: 触发档位
+  when: 触发档位集合 数 = 4
+  then:
+  - op: count_eq
+    target: 触发档位集合
+    value: 4
+  raw: 触发档位集合 数 = 4
+  decision_id: D-33
+- id: A-AD02C-10
+  source: '### 4.2 AD-02 综合风控叠加参数（配置侧 ⑤）'
+  given: 叠加停用
+  when: 叠加停用后 系数节点数 = 0
+  then:
+  - op: count_eq
+    target: 系数
+    value: 0
+  - op: count_eq
+    target: 系数节点
+    value: 0
+  raw: 叠加停用后 系数节点数 = 0
+  decision_id: D-33
+- id: A-AD02C-11
+  source: '### 4.3 AD-02 持久化、审计与隔离（配置侧 ⑤）'
+  given: 持久化
+  when: 重启服务后 配置值 与写入值逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 重启服务后 配置值 与写入值逐字段全等
+  decision_id: D-33
+- id: A-AD02C-12
+  source: '### 4.3 AD-02 持久化、审计与隔离（配置侧 ⑤）'
+  given: 审计留痕
+  when: 每次配置写入 审计记录 出现数 ≥ 1
+  then:
+  - op: occurrence_at_least
+    value: 1
+  - op: occurrence_at_least
+    target: 审计记录
+    value: 1
+  raw: 每次配置写入 审计记录 出现数 ≥ 1
+  decision_id: D-33
+- id: A-AD02C-13
+  source: '### 4.3 AD-02 持久化、审计与隔离（配置侧 ⑤）'
+  given: 禁用项隔离
+  when: 禁用项 触发项数 = 0
+  then:
+  - op: count_eq
+    target: 触发项
+    value: 0
+  raw: 禁用项 触发项数 = 0
+  decision_id: D-33
+- id: A-AD02C-14
+  source: '### 4.3 AD-02 持久化、审计与隔离（配置侧 ⑤）'
+  given: 无跳过
+  when: 无跳过用例
+  then:
+  - op: no_skip
+  raw: 无跳过用例
+  decision_id: D-33
+negative:
+- id: N-AD02C-01
+  source: '### 4.1 AD-02 分档阈值配置（配置侧 ⑤）'
+  given: 切点校验
+  when: 传入非升序切点提交 → 抛错
+  then:
+  - op: raises
+    exception: ValueError
+  raw: 传入非升序切点提交 → 抛错
+  decision_id: D-33
+- id: N-AD02C-02
+  source: '### 4.1 AD-02 分档阈值配置（配置侧 ⑤）'
+  given: 结论档只读
+  when: 手工写结论档 → 抛错
+  then:
+  - op: raises
+    exception: ValueError
+  raw: 手工写结论档 → 抛错
+  decision_id: D-33
+- id: N-AD02C-03
+  source: '### 4.1 AD-02 分档阈值配置（配置侧 ⑤）'
+  given: 配置隔离
+  when: 配置写入后 仓位/目标占比 任一出现即失败
+  then:
+  - op: forbidden_pattern
+    values:
+    - 仓位
+    - 目标占比
+  raw: 配置写入后 仓位/目标占比 任一出现即失败
+  decision_id: D-33
+- id: N-AD02C-04
+  source: '### 4.2 AD-02 综合风控叠加参数（配置侧 ⑤）'
+  given: 只读展示
+  when: 叠加参数只调整提示强度，仓位字段 出现数 = 0
+  then:
+  - op: count_eq
+    target: 出现
+    value: 0
+  - op: occurrence_eq
+    value: 0
+  - op: occurrence_eq
+    target: 叠加参数只调整提示强度，仓位字段
+    value: 0
+  raw: 叠加参数只调整提示强度，仓位字段 出现数 = 0
+  decision_id: D-33
+- id: N-AD02C-05
+  source: '### 4.3 AD-02 持久化、审计与隔离（配置侧 ⑤）'
+  given: 零写回
+  when: 配置写入前后 `macro_signal` 快照逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 配置写入前后 `macro_signal` 快照逐字段全等
+  decision_id: D-33
+- id: N-AD02C-06
+  source: '### 4.3 AD-02 持久化、审计与隔离（配置侧 ⑤）'
+  given: 序列隔离
+  when: 配置写入前后 原始观测序列 快照逐字段全等
+  then:
+  - op: snapshot_equal
+  raw: 配置写入前后 原始观测序列 快照逐字段全等
+  decision_id: D-33
+observe:
+- object: 数据 DAG
+  supplied_by: 待声明
+  shape: 配置写入 → 服务端计算结论档 → 落库 → 展示侧只读消费；写入失败保留上一版配置
+- object: 契约单向
+  supplied_by: 待声明
+  shape: 配置侧只提供返回值，不执行标尺渲染；展示侧不写配置
+forbidden:
+- object: 跨页隔离
+  supplied_by: 待声明
+  shape: 配置写入只在 `#datamgmt`；`#micro` 只读，不产生信号副作用
+- object: 两套逻辑隔离
+  supplied_by: 待声明
+  shape: 配置侧只维护阈值与叠加参数；展示侧风险过滤状态归微观表，两侧互不登记条目
+- object: 只读铁律
+  supplied_by: 待声明
+  shape: 配置不反写 `macro_signal`、不改 `confidence`、不触发调仓；不改原始观测序列
+state:
+  runtime: .dev-loop/state.json
+  sheet: 风险分档配置开发-2026.12.06

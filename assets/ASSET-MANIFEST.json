@@ -1,6 +1,6 @@
 {
   "_说明": "项目资产清单：本目录为跨 harness 可移植资产真值（已排除密钥目录 .agent-credentials 与所有私钥本体）。md5 用于校验资产完整性。harness 项目指令不在本目录，统一放仓库 harness-init/。",
-  "资产数": 27,
+  "资产数": 30,
   "files": {
     "dq-skills-backup.zip": {
       "md5": "ea465817c2ef1c5ede90fc40361292a3",
@@ -43,8 +43,8 @@
       "cloud_key": "路演PPT.pptx"
     },
     "量化选股系统·决策登记.md": {
-      "md5": "cbe92df74db7d57ef0574072181eecdf",
-      "size": 13528,
+      "md5": "0b30c63b40d22e846fb5bdf80acd4a10",
+      "size": 14074,
       "cloud_key": "量化选股系统·决策登记.md"
     },
     "量化选股系统·数据库DDL.sql": {
@@ -108,12 +108,12 @@
       "cloud_key": "specs/宏观数据观察页改造Spec-2026.11.28.spec.yaml"
     },
     "specs/微观数据页开发Spec-2026.12.03.md": {
-      "md5": "21cc3d9145637da324b91d09bff340d2",
-      "size": 12393,
+      "md5": "acbb102c2d903a3e2b60b83bb17f017a",
+      "size": 12681,
       "cloud_key": "specs/微观数据页开发Spec-2026.12.03.md"
     },
     "specs/微观数据页开发Spec-2026.12.03.spec.yaml": {
-      "md5": "cc3d763bbd81872648e88c0431e8ddb4",
+      "md5": "300999b7525778986d4642502da609e2",
       "size": 17532,
       "cloud_key": "specs/微观数据页开发Spec-2026.12.03.spec.yaml"
     },
@@ -123,19 +123,34 @@
       "cloud_key": "tracking/M1因子实验室开发-2026.12.01.md"
     },
     "tracking/全量需求跟踪-2026.11.19.md": {
-      "md5": "bbdd1885e9602b4e4d85f5399c45119f",
-      "size": 16570,
+      "md5": "c4a9c52b84e9933a463fdff3d533a0e3",
+      "size": 17491,
       "cloud_key": "tracking/全量需求跟踪-2026.11.19.md"
     },
     "tracking/宏观数据观察页改造-2026.11.28.md": {
-      "md5": "ca76fbf1ef9d7318d2ba9773890e5566",
-      "size": 5770,
+      "md5": "dff657dc0f42d7392384168c50487ff4",
+      "size": 6032,
       "cloud_key": "tracking/宏观数据观察页改造-2026.11.28.md"
     },
     "tracking/微观数据页开发-2026.12.03.md": {
-      "md5": "257f5809067f3e159cc3f332b5a23a8e",
-      "size": 9171,
+      "md5": "74687a87764e7d528f660530f2c4511b",
+      "size": 9379,
       "cloud_key": "tracking/微观数据页开发-2026.12.03.md"
+    },
+    "tracking/风险分档配置开发-2026.12.06.md": {
+      "md5": "5756ad2fbd2961227740baff6ea39c14",
+      "size": 4240,
+      "cloud_key": "tracking/风险分档配置开发-2026.12.06.md"
+    },
+    "specs/风险分档配置开发Spec-2026.12.06.md": {
+      "md5": "5f0563d0cf10e161a83f6191602da29c",
+      "size": 11911,
+      "cloud_key": "specs/风险分档配置开发Spec-2026.12.06.md"
+    },
+    "specs/风险分档配置开发Spec-2026.12.06.spec.yaml": {
+      "md5": "5a4a1153a65ba373a82f78ec32cd9431",
+      "size": 11525,
+      "cloud_key": "specs/风险分档配置开发Spec-2026.12.06.spec.yaml"
     }
   }
 }
