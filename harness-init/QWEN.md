@@ -16,6 +16,7 @@
 | 用户意图 | 加载 skill |
 | --- | --- |
 | 写代码 / 改页面 / 做功能 / UI 原型 | dq-dev-loop（Coder/UI 角色） |
+| 行情 / 行业 / 成交额 / 财务取数 | 先读《数据策略总文档》§5.1/§5.2 三档路由；星耀走 `ad-api` skill |
 | 测试 / 独立验证 | dq-dev-loop（Verifier 角色） |
 | 取码 / 入库 / 提交 / 推送 / 部署 / 回滚 / 进度 / 交付 / 交接 | dq-dev-loop（Deployer 角色与状态管理） |
 | 文档 / Spec / 文档中心 | dq-doc-manage |

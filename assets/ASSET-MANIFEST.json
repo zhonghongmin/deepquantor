@@ -3,8 +3,8 @@
   "资产数": 27,
   "files": {
     "dq-skills-backup.zip": {
-      "md5": "5b54c6ace2ccfc7f5f05de352175c4cb",
-      "size": 616495,
+      "md5": "ea465817c2ef1c5ede90fc40361292a3",
+      "size": 616542,
       "cloud_key": "dq-skills-backup.zip"
     },
     "fetch_macro_aux.py": {
@@ -63,8 +63,8 @@
       "cloud_key": "量化选股系统·数据库设计文档.md"
     },
     "量化选股系统·数据策略总文档.md": {
-      "md5": "6dd4c60542aa6cdfadd1e8736827d036",
-      "size": 202725,
+      "md5": "b5f2d61f22cd031c95e4e0cc006571b5",
+      "size": 203220,
       "cloud_key": "量化选股系统·数据策略总文档.md"
     },
     "量化选股系统·环境与初始化文档.md": {
