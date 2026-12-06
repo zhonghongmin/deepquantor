@@ -246,6 +246,12 @@ def sync_skills(z, zmap, skills_dir, suffix, apply, hash_match=True, backup=Fals
         wrong = [k for k in expected if k in actual and actual[k] != expected[k]]
         if not actual and not os.path.isdir(target):
             miss = list(expected)  # 全新安装：整包铺到期望目录
+        if top == "dq-doc-manage":
+            # 自指注册表不参与内容比对（包内必然滞后一版），但本地缺失时必须补装：
+            # 全新安装或误删后缺它，doc_center_changed.py 会直接报错。
+            reg = os.path.join(target, SELF_REFERENTIAL_REL.replace("/", os.sep))
+            if not os.path.isfile(reg) and SELF_REFERENTIAL_REL not in miss:
+                miss.append(SELF_REFERENTIAL_REL)
         if not miss and not wrong:
             continue
         changed = True
